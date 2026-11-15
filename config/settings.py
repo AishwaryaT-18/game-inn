@@ -10,6 +10,7 @@ Supports:
 - Render deployment
 - WhiteNoise static file serving
 - Secure HTTPS configuration
+- Optional email configuration
 """
 
 import os
@@ -628,38 +629,23 @@ LOGOUT_REDIRECT_URL = "login"
 # EMAIL CONFIGURATION
 # ==========================================================
 
-EMAIL_BACKEND = os.getenv(
-    "EMAIL_BACKEND",
-    (
-        "django.core.mail.backends.smtp.EmailBackend"
-        if IS_PRODUCTION
-        else "django.core.mail.backends.console.EmailBackend"
-    ),
-)
-
-
-EMAIL_HOST = os.getenv("EMAIL_HOST", "").strip()
-
+EMAIL_HOST = os.getenv(
+    "EMAIL_HOST", ""
+).strip()
 
 try:
-
     EMAIL_PORT = int(
         os.getenv("EMAIL_PORT", "587")
     )
-
 except ValueError as exc:
-
     raise ImproperlyConfigured(
         "EMAIL_PORT must be a valid integer."
     ) from exc
 
-
 if not 1 <= EMAIL_PORT <= 65535:
-
     raise ImproperlyConfigured(
         "EMAIL_PORT must be between 1 and 65535."
     )
-
 
 EMAIL_HOST_USER = os.getenv(
     "EMAIL_HOST_USER", ""
@@ -684,32 +670,30 @@ DEFAULT_FROM_EMAIL = os.getenv(
     EMAIL_HOST_USER or "webmaster@localhost",
 ).strip()
 
-
 if EMAIL_USE_TLS and EMAIL_USE_SSL:
-
     raise ImproperlyConfigured(
         "EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be True."
     )
 
+# Use SMTP only when all credentials are configured.
+# Otherwise use console backend without requiring credentials.
 
-if IS_PRODUCTION:
+if (
+    EMAIL_HOST
+    and EMAIL_HOST_USER
+    and EMAIL_HOST_PASSWORD
+):
 
-    if EMAIL_BACKEND.endswith("console.EmailBackend"):
+    EMAIL_BACKEND = os.getenv(
+        "EMAIL_BACKEND",
+        "django.core.mail.backends.smtp.EmailBackend"
+    )
 
-        raise ImproperlyConfigured(
-            "Configure a real email backend in production."
-        )
+else:
 
-    if (
-        not EMAIL_HOST
-        or not EMAIL_HOST_USER
-        or not EMAIL_HOST_PASSWORD
-    ):
-
-        raise ImproperlyConfigured(
-            "Production email requires EMAIL_HOST, "
-            "EMAIL_HOST_USER and EMAIL_HOST_PASSWORD."
-        )
+    EMAIL_BACKEND = (
+        "django.core.mail.backends.console.EmailBackend"
+    )
 
 
 # ==========================================================
