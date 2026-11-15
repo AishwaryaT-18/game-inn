@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard | Game Inn{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h1 class="mb-0">Revenue Dashboard</h1>
+      <span class="badge text-bg-primary">{{ today }}</span>
+    </div>
+    <div class="row g-4 mb-4">
+      <div class="col-md-6 col-xl-3">
+        <div class="stat-card">
+          <small class="text-muted-custom">Today's revenue</small>
+          <div class="stat-value">₹{{ today_revenue }}</div>
+        </div>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <div class="stat-card">
+          <small class="text-muted-custom">Today's bookings</small>
+          <div class="stat-value">{{ today_bookings }}</div>
+        </div>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <div class="stat-card">
+          <small class="text-muted-custom">Active game sessions</small>
+          <div class="stat-value">{{ active_sessions }}</div>
+        </div>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <div class="stat-card">
+          <small class="text-muted-custom">Available tables</small>
+          <div class="stat-value">{{ available_tables }}</div>
+        </div>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <div class="stat-card">
+          <small class="text-muted-custom">Occupied tables</small>
+          <div class="stat-value">{{ occupied_tables }}</div>
+        </div>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <div class="stat-card">
+          <small class="text-muted-custom">Total customers</small>
+          <div class="stat-value">{{ total_customers }}</div>
+        </div>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <div class="stat-card">
+          <small class="text-muted-custom">Pending payments</small>
+          <div class="stat-value">{{ pending_payments }}</div>
+        </div>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <div class="stat-card">
+          <small class="text-muted-custom">Monthly revenue</small>
+          <div class="stat-value">₹{{ monthly_revenue }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-xl-7">
+        <div class="info-panel">
+          <h3 class="mb-3">Recent bookings</h3>
+          <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle">
+              <thead>
+                <tr>
+                  <th>Booking</th>
+                  <th>Game</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for booking in recent_bookings %}
+                <tr>
+                  <td>{{ booking.booking_code }}</td>
+                  <td>{{ booking.game.name }}</td>
+                  <td><span class="badge text-bg-info">{{ booking.get_status_display }}</span></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3" class="text-center text-muted-custom">No bookings yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-xl-5">
+        <div class="info-panel">
+          <h3 class="mb-3">Popular games</h3>
+          <ul class="list-unstyled mb-0">
+            {% for game in popular_games %}
+            <li class="d-flex justify-content-between align-items-center py-2 border-bottom border-secondary-subtle">
+              <span>{{ game.name }}</span>
+              <span class="badge text-bg-primary">{{ game.booking_count }} bookings</span>
+            </li>
+            {% empty %}
+            <li class="text-muted-custom">No booking data available.</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4 mt-2">
+      <div class="col-12">
+        <div class="info-panel">
+          <h3 class="mb-3">Recent transactions</h3>
+          <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle">
+              <thead>
+                <tr>
+                  <th>Booking</th>
+                  <th>Customer</th>
+                  <th>Amount</th>
+                  <th>Method</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for payment in recent_transactions %}
+                <tr>
+                  <td>{{ payment.booking.booking_code }}</td>
+                  <td>{{ payment.booking.user.get_full_name|default:payment.booking.user.username }}</td>
+                  <td>₹{{ payment.amount }}</td>
+                  <td>{{ payment.get_payment_method_display }}</td>
+                  <td><span class="badge text-bg-secondary">{{ payment.get_status_display }}</span></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted-custom">No transactions yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

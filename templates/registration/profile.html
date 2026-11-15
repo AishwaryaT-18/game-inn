@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+
+{% block title %}My Profile | Game Inn{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="info-panel">
+      <h2>Profile</h2>
+      <p><strong>Name:</strong> {{ user.get_full_name|default:user.username }}</p>
+      <p><strong>Email:</strong> {{ user.email }}</p>
+      <p><strong>Phone:</strong> {{ customer_profile.phone|default:'Not provided' }}</p>
+      <p><strong>Address:</strong> {{ customer_profile.address|default:'Not provided' }}</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

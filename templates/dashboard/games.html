@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+
+{% block title %}Games Management | Game Inn{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+      <h1 class="mb-0">Game Management</h1>
+      <form method="get" class="d-flex gap-2 flex-wrap">
+        <input type="text" name="q" value="{{ search }}" class="form-control" placeholder="Search game" />
+        <select name="status" class="form-select">
+          <option value="">All status</option>
+          <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active</option>
+          <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inactive</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Filter</button>
+      </form>
+    </div>
+
+    <div class="list-table">
+      <table class="table table-dark table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Game</th>
+            <th>Category</th>
+            <th>Rate</th>
+            <th>Units</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for game in games %}
+          <tr>
+            <td>{{ game.name }}</td>
+            <td>{{ game.get_category_display }}</td>
+            <td>₹{{ game.pricing_per_hour }}/hr</td>
+            <td>{{ game.equipment_units }}</td>
+            <td>
+              {% if game.status == 'active' %}
+                <span class="badge text-bg-success">{{ game.get_status_display }}</span>
+              {% else %}
+                <span class="badge text-bg-secondary">{{ game.get_status_display }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="text-center text-muted-custom">No games found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+
+{% block title %}Contact Game Inn{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div class="container page-header-inner">
+    <h1>Contact</h1>
+  </div>
+</section>
+
+<section class="section pt-0">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-lg-5">
+        <div class="info-panel h-100">
+          <h3 class="mb-4">Visit us</h3>
+          <p><strong>Address:</strong> {{ business.address }}</p>
+          <p><strong>Email:</strong> {{ business.email }}</p>
+          <p><strong>Phone:</strong> {{ business.phone|default:'Available on request' }}</p>
+          <a href="{{ business.map_link|default:'#' }}" class="btn btn-primary" target="_blank" rel="noreferrer">Open Map</a>
+        </div>
+      </div>
+      <div class="col-lg-7">
+        <div class="form-panel">
+          <h3 class="mb-4">Send a message</h3>
+          <form method="post">
+            {% csrf_token %}
+            {% for field in form %}
+              <div class="mb-3">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}
+                  <div class="text-danger small mt-1">{{ field.errors|join:', ' }}</div>
+                {% endif %}
+              </div>
+            {% endfor %}
+            <button type="submit" class="btn btn-primary">Send Message</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

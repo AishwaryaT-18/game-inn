@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+
+{% block title %}Bookings Management | Game Inn{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+      <h1 class="mb-0">Bookings</h1>
+      <div class="d-flex gap-2 flex-wrap">
+        <form method="get" class="d-flex gap-2">
+          <input type="text" name="q" value="{{ search }}" class="form-control" placeholder="Search booking code" />
+          <select name="status" class="form-select">
+            <option value="">All status</option>
+            {% for value, label in booking_status_choices %}
+              <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn btn-primary">Filter</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="list-table">
+      <table class="table table-dark table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Booking</th>
+            <th>Customer</th>
+            <th>Game</th>
+            <th>Date</th>
+            <th>Amount</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for booking in bookings %}
+          <tr>
+            <td>{{ booking.booking_code }}</td>
+            <td>{{ booking.user.get_full_name|default:booking.user.username }}</td>
+            <td>{{ booking.game.name }}</td>
+            <td>{{ booking.booking_date }}</td>
+            <td>₹{{ booking.total_price }}</td>
+            <td><span class="badge text-bg-info">{{ booking.get_status_display }}</span></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="text-center text-muted-custom">No booking records found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

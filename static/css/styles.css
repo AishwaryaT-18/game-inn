@@ -1,0 +1,323 @@
+:root {
+    --bg: #090b12;
+    --bg-soft: #121827;
+    --panel: #141d2d;
+    --panel-alt: #1a2338;
+    --primary: #7c6df5;
+    --primary-strong: #5b4ce6;
+    --secondary: #41c7d4;
+    --accent: #d9b3ff;
+    --text: #edf3ff;
+    --muted: #b4c0d8;
+    --success: #5ee3a7;
+    --danger: #ff6c7d;
+    --warning: #ffc857;
+    --border: rgba(158, 176, 217, 0.15);
+    --shadow: 0 18px 45px rgba(11, 12, 22, 0.42);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: "Inter", sans-serif;
+    background:
+        radial-gradient(circle at top left, rgba(124, 109, 245, 0.18), transparent 28%),
+        linear-gradient(180deg, #070a13 0%, #0d1320 100%);
+    color: var(--text);
+    min-height: 100vh;
+    padding-top: 72px;
+}
+
+img {
+    max-width: 100%;
+}
+
+.navbar {
+    backdrop-filter: blur(14px);
+    background: rgba(14, 18, 27, 0.8) !important;
+    border-bottom: 1px solid var(--border);
+}
+
+.brand-mark {
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.nav-link {
+    color: var(--muted) !important;
+    font-weight: 500;
+}
+
+.nav-link:hover {
+    color: var(--text) !important;
+}
+
+.btn {
+    border-radius: 999px;
+    padding: 0.75rem 1.35rem;
+    font-weight: 600;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, var(--primary), var(--primary-strong));
+    border: none;
+    box-shadow: var(--shadow);
+}
+
+.btn-primary:hover {
+    background: linear-gradient(135deg, var(--primary-strong), var(--primary));
+}
+
+.section {
+    padding: 6rem 0;
+}
+
+.hero {
+    min-height: 82vh;
+    display: flex;
+    align-items: center;
+    background:
+        linear-gradient(125deg, rgba(8, 12, 20, 0.9), rgba(22, 28, 44, 0.7)),
+        url("https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=1500&q=80") center/cover no-repeat;
+}
+
+.hero-content {
+    max-width: 620px;
+}
+
+.hero h1 {
+    font-size: clamp(2.8rem, 5vw, 5rem);
+    font-weight: 800;
+    line-height: 1.05;
+}
+
+.lead {
+    color: var(--muted);
+    font-size: 1.1rem;
+}
+
+.section-title {
+    font-size: 2.2rem;
+    font-weight: 700;
+    margin-bottom: 0.75rem;
+}
+
+.section-subtitle {
+    color: var(--muted);
+    margin-bottom: 2rem;
+}
+
+.card-surface,
+.feature-card,
+.table-card,
+.booking-card,
+.form-panel,
+.stat-card {
+    background: rgba(20, 26, 40, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+}
+
+.feature-card {
+    padding: 1.5rem;
+    height: 100%;
+}
+
+.card-image {
+    height: 220px;
+    object-fit: cover;
+    border-radius: 16px 16px 0 0;
+}
+
+.card-body {
+    padding: 1.2rem;
+}
+
+.card-title {
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+.text-muted-custom {
+    color: var(--muted);
+}
+
+.price-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.4rem 0.8rem;
+    background: rgba(124, 109, 245, 0.12);
+    border: 1px solid rgba(124, 109, 245, 0.32);
+    color: #dfe5ff;
+    border-radius: 999px;
+    font-weight: 600;
+}
+
+.icon-box {
+    width: 52px;
+    height: 52px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: rgba(124, 109, 245, 0.15);
+    color: var(--accent);
+    font-size: 1.5rem;
+    margin-bottom: 1rem;
+}
+
+.info-panel {
+    background: rgba(17, 23, 35, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 1.5rem;
+}
+
+.form-panel {
+    padding: 1.75rem;
+}
+
+.form-control,
+.form-select,
+textarea {
+    background: rgba(9, 12, 18, 0.8);
+    border: 1px solid rgba(164, 185, 224, 0.2);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 0.8rem 1rem;
+}
+
+.form-control:focus,
+.form-select:focus,
+textarea:focus {
+    border-color: rgba(124, 109, 245, 0.8);
+    background: rgba(9, 12, 18, 0.9);
+    color: var(--text);
+    box-shadow: 0 0 0 0.2rem rgba(124, 109, 245, 0.2);
+}
+
+label {
+    color: var(--muted);
+    font-size: 0.92rem;
+    margin-bottom: 0.45rem;
+}
+
+.gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+}
+
+.gallery-item {
+    overflow: hidden;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: rgba(20, 26, 40, 0.8);
+}
+
+.gallery-item img {
+    height: 250px;
+    width: 100%;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+}
+
+.gallery-item:hover img {
+    transform: scale(1.04);
+}
+
+.site-footer {
+    border-top: 1px solid var(--border);
+    background: rgba(7, 10, 15, 0.8);
+    padding: 3rem 0 1.5rem;
+    margin-top: 4rem;
+}
+
+.footer-links a,
+.site-footer a {
+    color: var(--muted);
+    text-decoration: none;
+}
+
+.footer-links a:hover,
+.site-footer a:hover {
+    color: var(--text);
+}
+
+.footer-bottom {
+    border-top: 1px solid var(--border);
+    margin-top: 1.75rem;
+    padding-top: 1rem;
+    color: var(--muted);
+    text-align: center;
+}
+
+.stat-card {
+    padding: 1.5rem;
+    height: 100%;
+}
+
+.stat-value {
+    font-size: 2rem;
+    font-weight: 800;
+    margin: 0.5rem 0;
+}
+
+.list-table {
+    background: rgba(16, 22, 34, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+}
+
+.list-table th, .list-table td {
+    padding: 1rem 1.2rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+.list-table thead th {
+    background: rgba(17, 22, 33, 0.9);
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.badge {
+    border-radius: 999px;
+    padding: 0.45rem 0.8rem;
+}
+
+.page-header {
+    background: linear-gradient(180deg, rgba(18, 24, 39, 0.9), rgba(9, 10, 18, 0.8)), url('https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1400&q=80') center/cover no-repeat;
+    min-height: 220px;
+    display: flex;
+    align-items: center;
+    margin-bottom: 2rem;
+}
+
+.page-header-inner {
+    padding: 4rem 0 2rem;
+}
+
+@media (max-width: 768px) {
+    body {
+        padding-top: 62px;
+    }
+
+    .hero {
+        min-height: 68vh;
+    }
+
+    .section {
+        padding: 4.5rem 0;
+    }
+}

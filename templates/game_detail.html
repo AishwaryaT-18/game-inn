@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ game.name }} | Game Inn{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div class="container page-header-inner">
+    <h1>{{ game.name }}</h1>
+  </div>
+</section>
+
+<section class="section pt-0">
+  <div class="container">
+    <div class="row g-4 align-items-center">
+      <div class="col-lg-6">
+        {% if game.image %}
+          <img src="{{ game.image.url }}" alt="{{ game.name }}" class="img-fluid rounded-4 shadow-lg" />
+        {% else %}
+          <img src="https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=1200&q=80" alt="{{ game.name }}" class="img-fluid rounded-4 shadow-lg" />
+        {% endif %}
+      </div>
+      <div class="col-lg-6">
+        <div class="info-panel">
+          <span class="badge text-bg-primary mb-3">{{ game.get_category_display }}</span>
+          <h2 class="section-title mb-3">{{ game.name }}</h2>
+          <p class="text-muted-custom">{{ game.description }}</p>
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <span class="price-pill">₹{{ game.pricing_per_hour }}/hr</span>
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ game.equipment_units }} available units</span>
+          </div>
+          <ul class="list-unstyled text-muted-custom mb-4">
+            <li><strong class="text-white">Minimum duration:</strong> {{ game.min_duration }} minutes</li>
+            <li><strong class="text-white">Maximum duration:</strong> {{ game.max_duration }} minutes</li>
+            <li><strong class="text-white">Status:</strong> {{ game.get_status_display }}</li>
+          </ul>
+          <a href="{% url 'booking' %}?game={{ game.id }}" class="btn btn-primary">Book This Game</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

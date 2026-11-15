@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+
+{% block title %}Game Inn | Premium Gaming Experience{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-7">
+        <div class="hero-content">
+          <span class="badge text-bg-primary mb-3">Premium indoor gaming destination</span>
+          <h1>{{ business.hero_title }}</h1>
+          <p class="lead mt-4">{{ business.hero_subtitle }}</p>
+          <div class="d-flex flex-wrap gap-3 mt-4">
+            <a href="#featured-games" class="btn btn-primary">Explore Games</a>
+            <a href="{% url 'booking' %}" class="btn btn-outline-light">Book Now</a>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="info-panel">
+          <h4 class="mb-3">Why Game Inn</h4>
+          <ul class="list-unstyled mb-0">
+            <li class="mb-3"><i class="bi bi-check-circle-fill text-success me-2"></i>Professional gaming tables and equipment</li>
+            <li class="mb-3"><i class="bi bi-check-circle-fill text-success me-2"></i>Flexible hourly and group bookings</li>
+            <li class="mb-3"><i class="bi bi-check-circle-fill text-success me-2"></i>Comfortable lounge and friendly support</li>
+            <li><i class="bi bi-check-circle-fill text-success me-2"></i>Prime Bengaluru location</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="featured-games">
+  <div class="container">
+    <div class="text-center mb-5">
+      <h2 class="section-title">Featured Games</h2>
+      <p class="section-subtitle">Explore a premium mix of tournament-ready and casual gaming experiences.</p>
+    </div>
+    <div class="row g-4">
+      {% for game in featured_games %}
+      <div class="col-lg-4 col-md-6">
+        <div class="feature-card h-100">
+          {% if game.image %}
+            <img src="{{ game.image.url }}" alt="{{ game.name }}" class="card-image w-100" />
+          {% else %}
+            <img src="https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=900&q=80" alt="{{ game.name }}" class="card-image w-100" />
+          {% endif %}
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="badge bg-primary-subtle text-primary-emphasis">{{ game.get_category_display }}</span>
+              <span class="price-pill">₹{{ game.pricing_per_hour }}/hr</span>
+            </div>
+            <h3 class="card-title mt-3">{{ game.name }}</h3>
+            <p class="text-muted-custom mb-3">{{ game.description|truncatewords:18 }}</p>
+            <div class="d-flex justify-content-between text-muted-custom small">
+              <span>{{ game.equipment_units }} units</span>
+              <span>{{ game.min_duration }} min booking</span>
+            </div>
+            <div class="mt-4 d-flex gap-2">
+              <a href="{% url 'game_detail' game.slug %}" class="btn btn-outline-light flex-grow-1">View Details</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% empty %}
+      <div class="col-12 text-center text-muted-custom">No featured games available yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section bg-dark-opaque">
+  <div class="container">
+    <div class="text-center mb-5">
+      <h2 class="section-title">Why Choose Game Inn</h2>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-6 col-lg-3">
+        <div class="feature-card h-100 text-center">
+          <div class="icon-box"><i class="bi bi-trophy"></i></div>
+          <h4>Premium Setup</h4>
+          <p class="text-muted-custom mb-0">Tournament-grade tables and professional equipment for every session.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="feature-card h-100 text-center">
+          <div class="icon-box"><i class="bi bi-clock-history"></i></div>
+          <h4>Flexible Timings</h4>
+          <p class="text-muted-custom mb-0">Hourly bookings designed around your schedule and pace.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="feature-card h-100 text-center">
+          <div class="icon-box"><i class="bi bi-people-fill"></i></div>
+          <h4>Social Experience</h4>
+          <p class="text-muted-custom mb-0">Perfect for friends, teams, and small gatherings.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="feature-card h-100 text-center">
+          <div class="icon-box"><i class="bi bi-geo-alt-fill"></i></div>
+          <h4>Prime Location</h4>
+          <p class="text-muted-custom mb-0">Conveniently located near RVITM College in JP Nagar, Bengaluru.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="row g-4 align-items-center">
+      <div class="col-lg-6">
+        <h2 class="section-title">Location & Contact</h2>
+        <p class="section-subtitle">Find the venue easily and reach out for bookings, events, or support.</p>
+        <div class="info-panel">
+          <p><strong>Address:</strong> {{ business.address }}</p>
+          <p><strong>Email:</strong> {{ business.email }}</p>
+          <p><strong>Phone:</strong> {{ business.phone|default:'Available on request' }}</p>
+          <a class="btn btn-primary" href="{{ business.map_link|default:'#' }}" target="_blank" rel="noreferrer">Get Directions</a>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <img src="https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=1000&q=80" alt="Game Inn interior" class="img-fluid rounded-4 shadow-lg" />
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

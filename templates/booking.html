@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block title %}Book a Game | Game Inn{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div class="container page-header-inner">
+    <h1>Booking</h1>
+  </div>
+</section>
+
+<section class="section pt-0">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-lg-5">
+        <div class="info-panel h-100">
+          <h3>Booking Details</h3>
+          <p class="text-muted-custom mt-3">Reserve your preferred game, set your preferred time, and submit a request. We will confirm availability and payment details with you.</p>
+          <ul class="list-unstyled mt-4 text-muted-custom">
+            <li><i class="bi bi-check-circle-fill text-success me-2"></i>Flexible game duration</li>
+            <li><i class="bi bi-check-circle-fill text-success me-2"></i>Multiple players supported</li>
+            <li><i class="bi bi-check-circle-fill text-success me-2"></i>Secure confirmation flow</li>
+          </ul>
+        </div>
+      </div>
+      <div class="col-lg-7">
+        <div class="form-panel">
+          <form method="post">
+            {% csrf_token %}
+            {% for field in form %}
+              <div class="mb-3">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}
+                  <div class="text-danger small mt-1">{{ field.errors|join:', ' }}</div>
+                {% endif %}
+              </div>
+            {% endfor %}
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger">{{ form.non_field_errors|join:', ' }}</div>
+            {% endif %}
+            <button type="submit" class="btn btn-primary">Confirm Booking</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

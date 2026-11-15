@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+
+{% block title %}Games at Game Inn{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div class="container page-header-inner">
+    <h1>Games</h1>
+  </div>
+</section>
+
+<section class="section pt-0">
+  <div class="container">
+    <div class="row justify-content-center mb-4">
+      <div class="col-lg-6">
+        <form method="get" class="d-flex gap-2">
+          <input type="text" class="form-control" name="q" value="{{ query }}" placeholder="Search games or categories" />
+          <button type="submit" class="btn btn-primary">Search</button>
+        </form>
+      </div>
+    </div>
+    <div class="row g-4">
+      {% for game in games %}
+      <div class="col-md-6 col-xl-4">
+        <div class="feature-card h-100">
+          {% if game.image %}
+            <img src="{{ game.image.url }}" alt="{{ game.name }}" class="card-image w-100" />
+          {% else %}
+            <img src="https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=900&q=80" alt="{{ game.name }}" class="card-image w-100" />
+          {% endif %}
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="badge bg-primary-subtle text-primary-emphasis">{{ game.get_category_display }}</span>
+              <span class="price-pill">₹{{ game.pricing_per_hour }}/hr</span>
+            </div>
+            <h3 class="card-title">{{ game.name }}</h3>
+            <p class="text-muted-custom">{{ game.description|truncatewords:20 }}</p>
+            <div class="d-flex justify-content-between small text-muted-custom">
+              <span>{{ game.equipment_units }} units</span>
+              <span>{{ game.min_duration }}–{{ game.max_duration }} min</span>
+            </div>
+            <div class="mt-4 d-flex gap-2">
+              <a href="{% url 'game_detail' game.slug %}" class="btn btn-outline-light flex-grow-1">Details</a>
+              <a href="{% url 'booking' %}?game={{ game.id }}" class="btn btn-primary flex-grow-1">Book</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% empty %}
+      <div class="col-12 text-center text-muted-custom">No games match your search.</div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

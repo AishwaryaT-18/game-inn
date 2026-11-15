@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+
+{% block title %}Gallery | Game Inn{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div class="container page-header-inner">
+    <h1>Gallery</h1>
+  </div>
+</section>
+
+<section class="section pt-0">
+  <div class="container">
+    <div class="gallery-grid">
+      {% for image in images %}
+      <div class="gallery-item">
+        <img src="{{ image.image.url }}" alt="{{ image.title }}" />
+      </div>
+      {% empty %}
+      <div class="col-12 text-center text-muted-custom">Gallery images will appear here soon.</div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}
