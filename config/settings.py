@@ -42,7 +42,6 @@ DEBUG = (
     == "true"
 )
 
-# Never allow DEBUG in production.
 if IS_PRODUCTION:
     DEBUG = False
 
@@ -61,10 +60,18 @@ if not SECRET_KEY:
 
     SECRET_KEY = "dev-secret-key-change-me-before-deployment"
 
-
 if IS_PRODUCTION and SECRET_KEY == "dev-secret-key-change-me-before-deployment":
     raise ImproperlyConfigured(
         "The development SECRET_KEY cannot be used in production."
+    )
+
+if IS_PRODUCTION and (
+    len(SECRET_KEY) < 50
+    or len(set(SECRET_KEY)) < 5
+    or SECRET_KEY.startswith("django-insecure-")
+):
+    raise ImproperlyConfigured(
+        "Production SECRET_KEY must be long and randomly generated."
     )
 
 
@@ -74,7 +81,7 @@ if IS_PRODUCTION and SECRET_KEY == "dev-secret-key-change-me-before-deployment":
 
 allowed_hosts = os.getenv(
     "ALLOWED_HOSTS",
-    "localhost,127.0.0.1,testserver",
+    "" if IS_PRODUCTION else "localhost,127.0.0.1,testserver",
 )
 
 ALLOWED_HOSTS = [
@@ -90,14 +97,21 @@ if render_hostname and render_hostname not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(render_hostname)
 
 if IS_PRODUCTION:
-    if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
+    if not os.getenv("ALLOWED_HOSTS", "").strip():
+        raise ImproperlyConfigured(
+            "ALLOWED_HOSTS must be explicitly configured in production."
+        )
+
+    if not ALLOWED_HOSTS or any(
+        "*" in host or host.startswith(".") for host in ALLOWED_HOSTS
+    ):
         raise ImproperlyConfigured(
             "Configure specific ALLOWED_HOSTS domains in production."
         )
 
 
 # ==========================================================
-# CSRF CONFIGURATION
+# CSRF AND PUBLIC URL CONFIGURATION
 # ==========================================================
 
 CSRF_TRUSTED_ORIGINS = [
@@ -106,14 +120,38 @@ CSRF_TRUSTED_ORIGINS = [
     if origin.strip()
 ]
 
+for origin in CSRF_TRUSTED_ORIGINS:
+    parsed_origin = urlparse(origin)
+
+    if (
+        parsed_origin.scheme not in ("http", "https")
+        or not parsed_origin.hostname
+        or parsed_origin.username
+        or parsed_origin.password
+        or parsed_origin.query
+        or parsed_origin.fragment
+        or parsed_origin.path not in ("", "/")
+    ):
+        raise ImproperlyConfigured(
+            "Each CSRF_TRUSTED_ORIGINS entry must be a valid origin."
+        )
+
 PUBLIC_URL = os.getenv("PUBLIC_URL", "").strip().rstrip("/")
 
 if PUBLIC_URL:
     parsed_public_url = urlparse(PUBLIC_URL)
 
-    if not parsed_public_url.scheme or not parsed_public_url.netloc:
+    if (
+        parsed_public_url.scheme not in ("http", "https")
+        or not parsed_public_url.hostname
+        or parsed_public_url.username
+        or parsed_public_url.password
+        or parsed_public_url.query
+        or parsed_public_url.fragment
+        or parsed_public_url.path not in ("", "/")
+    ):
         raise ImproperlyConfigured(
-            "PUBLIC_URL must be a complete URL including https://."
+            "PUBLIC_URL must be a valid HTTP or HTTPS origin."
         )
 
     if IS_PRODUCTION and parsed_public_url.scheme != "https":
@@ -124,10 +162,19 @@ if PUBLIC_URL:
     if PUBLIC_URL not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(PUBLIC_URL)
 
-if IS_PRODUCTION and not CSRF_TRUSTED_ORIGINS:
-    raise ImproperlyConfigured(
-        "Configure CSRF_TRUSTED_ORIGINS in production."
-    )
+if IS_PRODUCTION:
+    if not PUBLIC_URL or urlparse(PUBLIC_URL).scheme != "https":
+        raise ImproperlyConfigured(
+            "PUBLIC_URL must be the verified HTTPS production URL."
+        )
+
+    if not CSRF_TRUSTED_ORIGINS or any(
+        urlparse(origin).scheme != "https"
+        for origin in CSRF_TRUSTED_ORIGINS
+    ):
+        raise ImproperlyConfigured(
+            "Configure HTTPS-only CSRF_TRUSTED_ORIGINS in production."
+        )
 
 
 # ==========================================================
@@ -137,26 +184,32 @@ if IS_PRODUCTION and not CSRF_TRUSTED_ORIGINS:
 # Appropriate for a trusted reverse proxy that sets X-Forwarded-Proto.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
-SECURE_SSL_REDIRECT = (
-    os.getenv(
-        "SECURE_SSL_REDIRECT",
-        "true" if IS_PRODUCTION else "false",
-    ).lower() == "true"
-)
+if IS_TESTING or not IS_PRODUCTION:
+    SECURE_SSL_REDIRECT = False
+else:
+    if os.getenv("SECURE_SSL_REDIRECT", "true").lower() != "true":
+        raise ImproperlyConfigured(
+            "SECURE_SSL_REDIRECT must be enabled in production."
+        )
 
-SESSION_COOKIE_SECURE = (
-    os.getenv(
-        "SESSION_COOKIE_SECURE",
-        "true" if IS_PRODUCTION else "false",
-    ).lower() == "true"
-)
+    SECURE_SSL_REDIRECT = True
 
-CSRF_COOKIE_SECURE = (
-    os.getenv(
-        "CSRF_COOKIE_SECURE",
-        "true" if IS_PRODUCTION else "false",
-    ).lower() == "true"
-)
+
+if IS_TESTING or not IS_PRODUCTION:
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
+else:
+    if (
+        os.getenv("SESSION_COOKIE_SECURE", "true").lower() != "true"
+        or os.getenv("CSRF_COOKIE_SECURE", "true").lower() != "true"
+    ):
+        raise ImproperlyConfigured(
+            "Secure session and CSRF cookies are required in production."
+        )
+
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
 
@@ -176,36 +229,51 @@ CSRF_COOKIE_SAMESITE = "Lax"
 # ==========================================================
 
 ENABLE_HSTS = (
-    os.getenv(
-        "ENABLE_HSTS",
-        "true" if IS_PRODUCTION else "false",
-    ).lower() == "true"
+    IS_PRODUCTION
+    and not IS_TESTING
+    and os.getenv("ENABLE_HSTS", "false").lower() == "true"
 )
 
-SECURE_HSTS_SECONDS = (
-    int(
-        os.getenv(
-            "SECURE_HSTS_SECONDS",
-            "3600",
+SECURE_HSTS_SECONDS = 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_HSTS_PRELOAD = False
+
+if ENABLE_HSTS:
+
+    try:
+        configured_hsts_seconds = int(
+            os.getenv("SECURE_HSTS_SECONDS", "0")
         )
+    except ValueError as exc:
+        raise ImproperlyConfigured(
+            "SECURE_HSTS_SECONDS must be an integer."
+        ) from exc
+
+    if configured_hsts_seconds != 31536000:
+        raise ImproperlyConfigured(
+            "Set SECURE_HSTS_SECONDS=31536000 after HTTPS is verified."
+        )
+
+    if (
+        not PUBLIC_URL
+        or urlparse(PUBLIC_URL).scheme != "https"
+        or not SECURE_SSL_REDIRECT
+        or not SESSION_COOKIE_SECURE
+        or not CSRF_COOKIE_SECURE
+    ):
+        raise ImproperlyConfigured(
+            "HSTS requires the verified HTTPS production configuration."
+        )
+
+    SECURE_HSTS_SECONDS = configured_hsts_seconds
+
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = (
+        os.getenv("SECURE_HSTS_INCLUDE_SUBDOMAINS", "false").lower()
+        == "true"
     )
-    if IS_PRODUCTION and ENABLE_HSTS
-    else 0
-)
 
-SECURE_HSTS_INCLUDE_SUBDOMAINS = (
-    os.getenv("SECURE_HSTS_INCLUDE_SUBDOMAINS", "false").lower()
-    == "true"
-)
-
-SECURE_HSTS_PRELOAD = (
-    os.getenv("SECURE_HSTS_PRELOAD", "false").lower()
-    == "true"
-)
-
-if SECURE_HSTS_SECONDS < 0:
-    raise ImproperlyConfigured(
-        "SECURE_HSTS_SECONDS cannot be negative."
+    SECURE_HSTS_PRELOAD = (
+        os.getenv("SECURE_HSTS_PRELOAD", "false").lower() == "true"
     )
 
 
@@ -302,6 +370,7 @@ if IS_TESTING:
     }
 
 elif DATABASE_URL:
+
     if not DATABASE_URL.startswith(
         ("postgres://", "postgresql://")
     ):
@@ -312,7 +381,7 @@ elif DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.parse(
             DATABASE_URL,
-            conn_max_age=600,
+            conn_max_age=60,
             conn_health_checks=True,
             ssl_require=True,
         )
@@ -476,6 +545,7 @@ if EMAIL_USE_TLS and EMAIL_USE_SSL:
     )
 
 if IS_PRODUCTION:
+
     if EMAIL_BACKEND.endswith("console.EmailBackend"):
         raise ImproperlyConfigured(
             "Configure a real email backend in production."
