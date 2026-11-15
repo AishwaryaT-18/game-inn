@@ -1,7 +1,15 @@
 
 """
 Django settings for Game Inn project.
-Production-ready configuration for development and deployment.
+
+Supports:
+- Local development
+- Automated testing
+- Production deployment
+- Neon PostgreSQL
+- Render deployment
+- WhiteNoise static file serving
+- Secure HTTPS configuration
 """
 
 import os
@@ -11,6 +19,7 @@ from urllib.parse import urlparse
 
 import dj_database_url
 from dotenv import load_dotenv
+
 from django.core.exceptions import ImproperlyConfigured
 
 
@@ -22,7 +31,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / ".env")
 
-ENVIRONMENT = os.getenv("ENVIRONMENT", "development").strip().lower()
+ENVIRONMENT = os.getenv(
+    "ENVIRONMENT", "development"
+).strip().lower()
 
 if ENVIRONMENT not in ("development", "production", "testing"):
     raise ImproperlyConfigured(
@@ -30,16 +41,39 @@ if ENVIRONMENT not in ("development", "production", "testing"):
     )
 
 IS_PRODUCTION = ENVIRONMENT == "production"
-IS_TESTING = ENVIRONMENT == "testing" or "test" in sys.argv
+
+IS_TESTING = (
+    ENVIRONMENT == "testing"
+    or "test" in sys.argv
+)
+
+
+# ==========================================================
+# ENVIRONMENT VARIABLE HELPERS
+# ==========================================================
+
+def get_bool_env(name, default):
+    """
+    Read and validate Boolean environment variables.
+    """
+
+    value = os.getenv(name, str(default)).strip().lower()
+
+    if value not in ("true", "false"):
+        raise ImproperlyConfigured(
+            f"{name} must be either true or false."
+        )
+
+    return value == "true"
 
 
 # ==========================================================
 # DEBUG CONFIGURATION
 # ==========================================================
 
-DEBUG = (
-    os.getenv("DEBUG", "true" if not IS_PRODUCTION else "false").lower()
-    == "true"
+DEBUG = get_bool_env(
+    "DEBUG",
+    not IS_PRODUCTION
 )
 
 if IS_PRODUCTION:
@@ -53,26 +87,32 @@ if IS_PRODUCTION:
 SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
 
 if not SECRET_KEY:
+
     if IS_PRODUCTION:
         raise ImproperlyConfigured(
             "SECRET_KEY must be configured in production."
         )
 
-    SECRET_KEY = "dev-secret-key-change-me-before-deployment"
-
-if IS_PRODUCTION and SECRET_KEY == "dev-secret-key-change-me-before-deployment":
-    raise ImproperlyConfigured(
-        "The development SECRET_KEY cannot be used in production."
+    SECRET_KEY = (
+        "dev-secret-key-change-me-before-deployment"
     )
 
-if IS_PRODUCTION and (
-    len(SECRET_KEY) < 50
-    or len(set(SECRET_KEY)) < 5
-    or SECRET_KEY.startswith("django-insecure-")
-):
-    raise ImproperlyConfigured(
-        "Production SECRET_KEY must be long and randomly generated."
-    )
+
+if IS_PRODUCTION:
+
+    if SECRET_KEY == "dev-secret-key-change-me-before-deployment":
+        raise ImproperlyConfigured(
+            "The development SECRET_KEY cannot be used in production."
+        )
+
+    if (
+        len(SECRET_KEY) < 50
+        or len(set(SECRET_KEY)) < 5
+        or SECRET_KEY.startswith("django-insecure-")
+    ):
+        raise ImproperlyConfigured(
+            "Production SECRET_KEY must be long and randomly generated."
+        )
 
 
 # ==========================================================
@@ -90,20 +130,27 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
-# Render automatically provides this hostname.
-render_hostname = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
+
+# Render automatically provides its deployment hostname.
+
+render_hostname = os.getenv(
+    "RENDER_EXTERNAL_HOSTNAME", ""
+).strip()
 
 if render_hostname and render_hostname not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(render_hostname)
 
+
 if IS_PRODUCTION:
+
     if not os.getenv("ALLOWED_HOSTS", "").strip():
         raise ImproperlyConfigured(
             "ALLOWED_HOSTS must be explicitly configured in production."
         )
 
     if not ALLOWED_HOSTS or any(
-        "*" in host or host.startswith(".") for host in ALLOWED_HOSTS
+        "*" in host or host.startswith(".")
+        for host in ALLOWED_HOSTS
     ):
         raise ImproperlyConfigured(
             "Configure specific ALLOWED_HOSTS domains in production."
@@ -116,11 +163,17 @@ if IS_PRODUCTION:
 
 CSRF_TRUSTED_ORIGINS = [
     origin.strip().rstrip("/")
-    for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
+    for origin in os.getenv(
+        "CSRF_TRUSTED_ORIGINS", ""
+    ).split(",")
     if origin.strip()
 ]
 
+
+# Validate CSRF trusted origins.
+
 for origin in CSRF_TRUSTED_ORIGINS:
+
     parsed_origin = urlparse(origin)
 
     if (
@@ -136,9 +189,16 @@ for origin in CSRF_TRUSTED_ORIGINS:
             "Each CSRF_TRUSTED_ORIGINS entry must be a valid origin."
         )
 
-PUBLIC_URL = os.getenv("PUBLIC_URL", "").strip().rstrip("/")
+
+# Public website URL.
+
+PUBLIC_URL = os.getenv(
+    "PUBLIC_URL", ""
+).strip().rstrip("/")
+
 
 if PUBLIC_URL:
+
     parsed_public_url = urlparse(PUBLIC_URL)
 
     if (
@@ -162,8 +222,13 @@ if PUBLIC_URL:
     if PUBLIC_URL not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(PUBLIC_URL)
 
+
 if IS_PRODUCTION:
-    if not PUBLIC_URL or urlparse(PUBLIC_URL).scheme != "https":
+
+    if (
+        not PUBLIC_URL
+        or urlparse(PUBLIC_URL).scheme != "https"
+    ):
         raise ImproperlyConfigured(
             "PUBLIC_URL must be the verified HTTPS production URL."
         )
@@ -181,34 +246,44 @@ if IS_PRODUCTION:
 # HTTPS AND SECURITY SETTINGS
 # ==========================================================
 
-# Appropriate for a trusted reverse proxy that sets X-Forwarded-Proto.
-SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+if IS_PRODUCTION:
 
-if IS_TESTING or not IS_PRODUCTION:
-    SECURE_SSL_REDIRECT = False
-else:
-    if os.getenv("SECURE_SSL_REDIRECT", "true").lower() != "true":
+    # Only trust this header when the hosting proxy overwrites it.
+    SECURE_PROXY_SSL_HEADER = (
+        "HTTP_X_FORWARDED_PROTO",
+        "https",
+    )
+
+    if not get_bool_env("SECURE_SSL_REDIRECT", True):
         raise ImproperlyConfigured(
             "SECURE_SSL_REDIRECT must be enabled in production."
         )
 
-    SECURE_SSL_REDIRECT = True
-
-
-if IS_TESTING or not IS_PRODUCTION:
-    SESSION_COOKIE_SECURE = False
-    CSRF_COOKIE_SECURE = False
-else:
-    if (
-        os.getenv("SESSION_COOKIE_SECURE", "true").lower() != "true"
-        or os.getenv("CSRF_COOKIE_SECURE", "true").lower() != "true"
-    ):
+    if not get_bool_env("SESSION_COOKIE_SECURE", True):
         raise ImproperlyConfigured(
-            "Secure session and CSRF cookies are required in production."
+            "SESSION_COOKIE_SECURE must be enabled in production."
         )
 
+    if not get_bool_env("CSRF_COOKIE_SECURE", True):
+        raise ImproperlyConfigured(
+            "CSRF_COOKIE_SECURE must be enabled in production."
+        )
+
+    SECURE_SSL_REDIRECT = True
+
     SESSION_COOKIE_SECURE = True
+
     CSRF_COOKIE_SECURE = True
+
+else:
+
+    # Local development and automated testing.
+
+    SECURE_SSL_REDIRECT = False
+
+    SESSION_COOKIE_SECURE = False
+
+    CSRF_COOKIE_SECURE = False
 
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
@@ -230,13 +305,15 @@ CSRF_COOKIE_SAMESITE = "Lax"
 
 ENABLE_HSTS = (
     IS_PRODUCTION
-    and not IS_TESTING
-    and os.getenv("ENABLE_HSTS", "false").lower() == "true"
+    and get_bool_env("ENABLE_HSTS", False)
 )
 
 SECURE_HSTS_SECONDS = 0
+
 SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+
 SECURE_HSTS_PRELOAD = False
+
 
 if ENABLE_HSTS:
 
@@ -244,15 +321,19 @@ if ENABLE_HSTS:
         configured_hsts_seconds = int(
             os.getenv("SECURE_HSTS_SECONDS", "0")
         )
+
     except ValueError as exc:
+
         raise ImproperlyConfigured(
             "SECURE_HSTS_SECONDS must be an integer."
         ) from exc
 
-    if configured_hsts_seconds != 31536000:
+
+    if not 1 <= configured_hsts_seconds <= 31536000:
         raise ImproperlyConfigured(
-            "Set SECURE_HSTS_SECONDS=31536000 after HTTPS is verified."
+            "SECURE_HSTS_SECONDS must be between 1 and 31536000."
         )
+
 
     if (
         not PUBLIC_URL
@@ -262,19 +343,30 @@ if ENABLE_HSTS:
         or not CSRF_COOKIE_SECURE
     ):
         raise ImproperlyConfigured(
-            "HSTS requires the verified HTTPS production configuration."
+            "HSTS requires verified HTTPS and secure cookies."
         )
+
 
     SECURE_HSTS_SECONDS = configured_hsts_seconds
 
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = (
-        os.getenv("SECURE_HSTS_INCLUDE_SUBDOMAINS", "false").lower()
-        == "true"
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = get_bool_env(
+        "SECURE_HSTS_INCLUDE_SUBDOMAINS", False
     )
 
-    SECURE_HSTS_PRELOAD = (
-        os.getenv("SECURE_HSTS_PRELOAD", "false").lower() == "true"
+    SECURE_HSTS_PRELOAD = get_bool_env(
+        "SECURE_HSTS_PRELOAD", False
     )
+
+
+    if SECURE_HSTS_PRELOAD and (
+        SECURE_HSTS_SECONDS != 31536000
+        or not SECURE_HSTS_INCLUDE_SUBDOMAINS
+    ):
+        raise ImproperlyConfigured(
+            "HSTS preload requires one year of HSTS and "
+            "includeSubDomains. Enable it only after verifying "
+            "all affected domains."
+        )
 
 
 # ==========================================================
@@ -332,8 +424,13 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [BASE_DIR / "templates"],
+
+        "DIRS": [
+            BASE_DIR / "templates"
+        ],
+
         "APP_DIRS": True,
+
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
@@ -359,15 +456,23 @@ ASGI_APPLICATION = "config.asgi.application"
 # DATABASE CONFIGURATION
 # ==========================================================
 
-DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+DATABASE_URL = os.getenv(
+    "DATABASE_URL", ""
+).strip()
+
 
 if IS_TESTING:
+
+    # Fast isolated tests.
+    # PostgreSQL integration testing will be performed separately.
+
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": BASE_DIR / "test_db.sqlite3",
         }
     }
+
 
 elif DATABASE_URL:
 
@@ -387,12 +492,18 @@ elif DATABASE_URL:
         )
     }
 
+
 elif IS_PRODUCTION:
+
     raise ImproperlyConfigured(
         "DATABASE_URL is required in production."
     )
 
+
 else:
+
+    # Local development fallback.
+
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
@@ -417,7 +528,9 @@ AUTH_PASSWORD_VALIDATORS = [
             "django.contrib.auth.password_validation."
             "MinimumLengthValidator"
         ),
-        "OPTIONS": {"min_length": 12},
+        "OPTIONS": {
+            "min_length": 12
+        },
     },
     {
         "NAME": (
@@ -464,19 +577,27 @@ STATICFILES_FINDERS = [
     "django.contrib.staticfiles.finders.AppDirectoriesFinder",
 ]
 
+
 if DEBUG or IS_TESTING:
+
     STATICFILES_BACKEND = (
         "django.contrib.staticfiles.storage.StaticFilesStorage"
     )
+
 else:
+
     STATICFILES_BACKEND = (
         "whitenoise.storage.CompressedManifestStaticFilesStorage"
     )
 
+
 STORAGES = {
     "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "BACKEND": (
+            "django.core.files.storage.FileSystemStorage"
+        ),
     },
+
     "staticfiles": {
         "BACKEND": STATICFILES_BACKEND,
     },
@@ -516,42 +637,75 @@ EMAIL_BACKEND = os.getenv(
     ),
 )
 
-EMAIL_HOST = os.getenv("EMAIL_HOST", "")
 
-EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST = os.getenv("EMAIL_HOST", "").strip()
 
-EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 
-EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+try:
 
-EMAIL_USE_TLS = (
-    os.getenv("EMAIL_USE_TLS", "true").lower() == "true"
+    EMAIL_PORT = int(
+        os.getenv("EMAIL_PORT", "587")
+    )
+
+except ValueError as exc:
+
+    raise ImproperlyConfigured(
+        "EMAIL_PORT must be a valid integer."
+    ) from exc
+
+
+if not 1 <= EMAIL_PORT <= 65535:
+
+    raise ImproperlyConfigured(
+        "EMAIL_PORT must be between 1 and 65535."
+    )
+
+
+EMAIL_HOST_USER = os.getenv(
+    "EMAIL_HOST_USER", ""
+).strip()
+
+EMAIL_HOST_PASSWORD = os.getenv(
+    "EMAIL_HOST_PASSWORD", ""
 )
 
-EMAIL_USE_SSL = (
-    os.getenv("EMAIL_USE_SSL", "false").lower() == "true"
+EMAIL_USE_TLS = get_bool_env(
+    "EMAIL_USE_TLS", True
 )
 
-EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
+EMAIL_USE_SSL = get_bool_env(
+    "EMAIL_USE_SSL", False
+)
+
+EMAIL_TIMEOUT = 10
 
 DEFAULT_FROM_EMAIL = os.getenv(
     "DEFAULT_FROM_EMAIL",
     EMAIL_HOST_USER or "webmaster@localhost",
-)
+).strip()
+
 
 if EMAIL_USE_TLS and EMAIL_USE_SSL:
+
     raise ImproperlyConfigured(
         "EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be True."
     )
 
+
 if IS_PRODUCTION:
 
     if EMAIL_BACKEND.endswith("console.EmailBackend"):
+
         raise ImproperlyConfigured(
             "Configure a real email backend in production."
         )
 
-    if not EMAIL_HOST or not EMAIL_HOST_USER or not EMAIL_HOST_PASSWORD:
+    if (
+        not EMAIL_HOST
+        or not EMAIL_HOST_USER
+        or not EMAIL_HOST_PASSWORD
+    ):
+
         raise ImproperlyConfigured(
             "Production email requires EMAIL_HOST, "
             "EMAIL_HOST_USER and EMAIL_HOST_PASSWORD."
