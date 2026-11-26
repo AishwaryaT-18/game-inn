@@ -1,6 +1,8 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Gallery | Game Inn{% endblock %}
+{% block body_class %}gallery-page{% endblock %}
 
 {% block content %}
 <section class="page-header">
@@ -13,11 +15,27 @@
   <div class="container">
     <div class="gallery-grid">
       {% for image in images %}
-      <div class="gallery-item">
+      <article class="gallery-item">
         <img src="{{ image.image.url }}" alt="{{ image.title }}" loading="lazy" />
-      </div>
+        <div class="gallery-caption"><span>{{ image.title }}</span></div>
+      </article>
       {% empty %}
-      <div class="col-12 text-center text-muted-custom">Gallery images will appear here soon.</div>
+      <article class="gallery-item">
+        <img src="{% static 'media/gaming/arcade.jpg' %}" alt="Colorful indoor arcade" loading="lazy" />
+        <div class="gallery-caption"><span>Arcade nights</span></div>
+      </article>
+      <article class="gallery-item">
+        <img src="{% static 'media/gaming/pool.jpg' %}" alt="Pool tables in a gaming lounge" loading="lazy" />
+        <div class="gallery-caption"><span>Make your move</span></div>
+      </article>
+      <article class="gallery-item">
+        <img src="{% static 'media/gaming/snooker.jpg' %}" alt="Friends playing snooker" loading="lazy" />
+        <div class="gallery-caption"><span>Good games, great company</span></div>
+      </article>
+      <article class="gallery-item">
+        <img src="{% static 'media/gaming/lounge.jpg' %}" alt="A neon-lit gaming setup" loading="lazy" />
+        <div class="gallery-caption"><span>Your next game awaits</span></div>
+      </article>
       {% endfor %}
     </div>
   </div>

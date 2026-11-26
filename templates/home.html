@@ -7,12 +7,11 @@
 
 {% block content %}
 <section class="hero" id="top">
-  <div class="hero-media" data-hero-video="" aria-hidden="true">
-    {% if business.hero_image %}
-      <img src="{{ business.hero_image.url }}" alt="" class="hero-poster" />
-    {% elif featured_games.0.image %}
-      <img src="{{ featured_games.0.image.url }}" alt="" class="hero-poster" />
-    {% endif %}
+  <div class="hero-media" aria-hidden="true">
+    <img src="{% static 'media/gaming/hero-poster.jpg' %}" alt="" class="hero-poster" />
+    <video class="hero-video" autoplay muted loop playsinline preload="metadata" poster="{% static 'media/gaming/hero-poster.jpg' %}">
+      <source src="{% static 'media/gaming/indoor-gaming.mp4' %}" type="video/mp4" />
+    </video>
   </div>
   <div class="hero-shade"></div>
   <div class="container">
@@ -47,6 +46,21 @@
           {% if game.image %}
             <div class="game-card-media">
               <img src="{{ game.image.url }}" alt="{{ game.name }}" class="card-image w-100" loading="lazy" />
+              <div class="game-card-overlay"></div>
+            </div>
+          {% elif game.category == "pool" %}
+            <div class="game-card-media">
+              <img src="{% static 'media/gaming/pool.jpg' %}" alt="Pool table" class="card-image w-100" loading="lazy" />
+              <div class="game-card-overlay"></div>
+            </div>
+          {% elif game.category == "snooker" %}
+            <div class="game-card-media">
+              <img src="{% static 'media/gaming/snooker.jpg' %}" alt="Players enjoying a game of snooker" class="card-image w-100" loading="lazy" />
+              <div class="game-card-overlay"></div>
+            </div>
+          {% else %}
+            <div class="game-card-media">
+              <img src="{% static 'media/gaming/arcade.jpg' %}" alt="Colorful indoor arcade" class="card-image w-100" loading="lazy" />
               <div class="game-card-overlay"></div>
             </div>
           {% endif %}
@@ -118,9 +132,7 @@
   <div class="container">
     <div class="about-layout reveal">
       <div class="about-image">
-        {% if featured_games.0.image %}
-          <img src="{{ featured_games.0.image.url }}" alt="Gaming at Game Inn" loading="lazy" />
-        {% endif %}
+        <img src="{% static 'media/gaming/lounge.jpg' %}" alt="A vibrant indoor gaming lounge" loading="lazy" />
       </div>
       <div class="about-copy">
         <p class="section-kicker">Meet Game Inn</p>
