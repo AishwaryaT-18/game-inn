@@ -14,7 +14,7 @@
     <div class="gallery-grid">
       {% for image in images %}
       <div class="gallery-item">
-        <img src="{{ image.image.url }}" alt="{{ image.title }}" />
+        <img src="{{ image.image.url }}" alt="{{ image.title }}" loading="lazy" />
       </div>
       {% empty %}
       <div class="col-12 text-center text-muted-custom">Gallery images will appear here soon.</div>
