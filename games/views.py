@@ -7,19 +7,7 @@ from .models import BusinessSettings, Game, GalleryImage
 
 
 def get_business_settings():
-    settings = BusinessSettings.objects.first()
-    if settings is None:
-        settings = BusinessSettings.objects.create(
-            business_name="Game Inn",
-            tagline="Premium gaming and entertainment venue",
-            address="Opposite RVITM College, JP Nagar 8th Phase, Bengaluru, Karnataka, India – 560076",
-            phone="",
-            email="hello@gameinn.com",
-            map_link="https://maps.google.com/?q=Game+Inn+JP+Nagar+8th+Phase+Bengaluru",
-            hero_title="Your next match starts here",
-            hero_subtitle="Play, relax, and celebrate at Game Inn – Bengaluru's premium indoor gaming destination.",
-        )
-    return settings
+    return BusinessSettings.objects.filter(is_active=True).first()
 
 
 def home(request):

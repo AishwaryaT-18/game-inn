@@ -1,15 +1,35 @@
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.db import models
 from django.utils.text import slugify
+
+
+business_phone_validator = RegexValidator(
+    regex=r"^\+?(?=(?:\D*\d){7,15}\D*$)[0-9()\s.-]+$",
+    message="Enter a valid phone number containing 7 to 15 digits.",
+)
 
 
 class BusinessSettings(models.Model):
     business_name = models.CharField(max_length=150, default="Game Inn")
     tagline = models.CharField(max_length=220, blank=True)
     address = models.TextField(default="Opposite RVITM College, JP Nagar 8th Phase, Bengaluru, Karnataka, India 560076")
-    phone = models.CharField(max_length=30, blank=True)
+    phone = models.CharField(max_length=30, blank=True, validators=[business_phone_validator])
     email = models.EmailField(blank=True)
+    whatsapp_phone = models.CharField(
+        max_length=16,
+        blank=True,
+        validators=[
+            RegexValidator(
+                regex=r"^\+[1-9]\d{7,14}$",
+                message="Enter a WhatsApp number in international format, such as +919876543210.",
+            )
+        ],
+        help_text="Use international format with a leading + and country code.",
+    )
     map_link = models.URLField(blank=True)
+    contact_description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
     hero_title = models.CharField(max_length=200, default="Your Next Match Starts Here")
     hero_subtitle = models.TextField(blank=True)
     hero_image = models.ImageField(upload_to="site/", blank=True, null=True)
@@ -19,9 +39,31 @@ class BusinessSettings(models.Model):
     class Meta:
         verbose_name = "Business Settings"
         verbose_name_plural = "Business Settings"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_active"],
+                condition=models.Q(is_active=True),
+                name="business_settings_single_active",
+            )
+        ]
 
     def __str__(self):
         return self.business_name
+
+    @property
+    def phone_uri(self):
+        if not self.phone:
+            return ""
+        digits = "".join(character for character in self.phone if character.isdigit())
+        prefix = "+" if self.phone.strip().startswith("+") else ""
+        return f"tel:{prefix}{digits}"
+
+    @property
+    def whatsapp_uri(self):
+        if not self.whatsapp_phone:
+            return ""
+        digits = "".join(character for character in self.whatsapp_phone if character.isdigit())
+        return f"https://wa.me/{digits}"
 
 
 class GalleryImage(models.Model):

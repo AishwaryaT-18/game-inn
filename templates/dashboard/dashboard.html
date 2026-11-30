@@ -9,6 +9,11 @@
       <h1 class="mb-0">Revenue Dashboard</h1>
       <span class="badge text-bg-primary">{{ today }}</span>
     </div>
+    {% if can_manage_business_settings %}
+      <div class="mb-4">
+        <a href="{% url 'dashboard_business_settings' %}" class="btn btn-ghost">Business Settings</a>
+      </div>
+    {% endif %}
     <div class="row g-4 mb-4">
       <div class="col-md-6 col-xl-3">
         <div class="stat-card">

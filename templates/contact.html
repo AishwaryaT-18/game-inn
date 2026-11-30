@@ -15,10 +15,12 @@
       <div class="col-lg-5">
         <div class="info-panel h-100">
           <h3 class="mb-4">Visit us</h3>
-          <p><strong>Address:</strong> {{ business.address }}</p>
-          <p><strong>Email:</strong> {{ business.email }}</p>
-          <p><strong>Phone:</strong> {{ business.phone|default:'Available on request' }}</p>
-          <a href="{{ business.map_link|default:'#' }}" class="btn btn-primary" target="_blank" rel="noreferrer">Open Map</a>
+          {% if business.contact_description %}<p>{{ business.contact_description }}</p>{% endif %}
+          {% if business.address %}<p><strong>Address:</strong> {{ business.address }}</p>{% endif %}
+          {% if business.email %}<p><strong>Email:</strong> <a href="mailto:{{ business.email }}">{{ business.email }}</a></p>{% endif %}
+          {% if business.phone %}<p><strong>Phone:</strong> <a href="{{ business.phone_uri }}">{{ business.phone }}</a></p>{% endif %}
+          {% if business.whatsapp_phone %}<p><strong>WhatsApp:</strong> <a href="{{ business.whatsapp_uri }}" target="_blank" rel="noopener noreferrer">{{ business.whatsapp_phone }}</a></p>{% endif %}
+          {% if business.map_link %}<a href="{{ business.map_link }}" class="btn btn-primary" target="_blank" rel="noopener noreferrer">Open Map</a>{% endif %}
         </div>
       </div>
       <div class="col-lg-7">

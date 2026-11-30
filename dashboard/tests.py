@@ -2,11 +2,12 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
 
 from bookings.models import Booking
-from games.models import Game
+from games.models import BusinessSettings, Game
 from payments.models import PaymentTransaction
 
 User = get_user_model()
@@ -81,3 +82,116 @@ class DashboardAnalyticsTests(TestCase):
         self.assertEqual(response.context["total_customers"], 2)
         self.assertEqual(response.context["pending_payments"], 1)
         self.assertEqual(response.context["monthly_revenue"], Decimal("500.00"))
+
+    def test_business_settings_page_requires_authorized_staff(self):
+        BusinessSettings.objects.create(
+            business_name="Game Inn",
+            phone="+919876543210",
+            email="old@example.com",
+            whatsapp_phone="+919876543210",
+        )
+
+        self.client.force_login(self.customer)
+        self.assertEqual(
+            self.client.get(reverse("dashboard_business_settings")).status_code,
+            403,
+        )
+
+        self.client.force_login(self.staff)
+        self.assertEqual(
+            self.client.get(reverse("dashboard_business_settings")).status_code,
+            403,
+        )
+
+    def test_business_settings_redirects_when_no_active_record_exists(self):
+        BusinessSettings.objects.create(
+            business_name="Inactive settings",
+            is_active=False,
+        )
+        permission = Permission.objects.get(
+            content_type__app_label="games",
+            codename="change_businesssettings",
+        )
+        self.staff.user_permissions.add(permission)
+        self.client.force_login(self.staff)
+
+        response = self.client.post(
+            reverse("dashboard_business_settings"),
+            {
+                "business_name": "Should not be saved",
+                "phone": "+919876543210",
+                "email": "hello@example.com",
+                "whatsapp_phone": "+919876543210",
+                "address": "Bengaluru, India",
+                "map_link": "https://maps.google.com/?q=Game+Inn",
+                "contact_description": "Contact us.",
+            },
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertContains(response, "No active Business Settings record exists.")
+        self.assertEqual(BusinessSettings.objects.count(), 1)
+        self.assertFalse(BusinessSettings.objects.filter(is_active=True).exists())
+        self.assertFalse(
+            BusinessSettings.objects.get(business_name="Inactive settings").is_active
+        )
+
+    def test_superuser_can_access_business_settings(self):
+        BusinessSettings.objects.create(business_name="Game Inn")
+        superuser = User.objects.create_superuser(
+            username="adminuser",
+            email="admin@example.com",
+            password="StrongPass123!",
+        )
+        self.client.force_login(superuser)
+
+        response = self.client.get(reverse("dashboard_business_settings"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_authorized_staff_updates_settings_used_by_public_pages(self):
+        BusinessSettings.objects.create(
+            business_name="Game Inn",
+            phone="+919876543210",
+            email="old@example.com",
+            whatsapp_phone="+919876543210",
+        )
+        permission = Permission.objects.get(
+            content_type__app_label="games",
+            codename="change_businesssettings",
+        )
+        self.staff.user_permissions.add(permission)
+        self.client.force_login(self.staff)
+
+        response = self.client.post(
+            reverse("dashboard_business_settings"),
+            {
+                "business_name": "Game Inn Bengaluru",
+                "phone": "+1 415-555-0123",
+                "email": "hello@example.com",
+                "whatsapp_phone": "+919686944325",
+                "address": "Bengaluru, India",
+                "map_link": "https://maps.google.com/?q=Game+Inn",
+                "contact_description": "Call us for assistance.",
+            },
+        )
+
+        self.assertRedirects(response, reverse("dashboard_business_settings"))
+        self.assertEqual(BusinessSettings.objects.count(), 1)
+        business = BusinessSettings.objects.get(is_active=True)
+        self.assertEqual(business.phone, "+1 415-555-0123")
+        self.assertEqual(business.email, "hello@example.com")
+        self.assertEqual(business.whatsapp_phone, "+919686944325")
+
+        for path in ("/", "/contact/"):
+            public_response = self.client.get(path)
+            self.assertContains(public_response, "Game Inn Bengaluru")
+            self.assertContains(public_response, "tel:+14155550123")
+            self.assertContains(public_response, "mailto:hello@example.com")
+            self.assertContains(public_response, "https://wa.me/919686944325")
+
+        self.assertContains(
+            self.client.get("/contact/"),
+            "Call us for assistance.",
+        )

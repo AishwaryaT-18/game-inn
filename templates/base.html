@@ -19,7 +19,7 @@
       <div class="container">
         <a class="navbar-brand brand-mark" href="{% url 'home' %}" aria-label="Game Inn home">
           <span class="brand-symbol"><i class="bi bi-grid-3x3-gap-fill"></i></span>
-          <span>GAME INN</span>
+          <span>{{ business.business_name|default:"GAME INN" }}</span>
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
           <span class="navbar-toggler-icon"></span>
@@ -69,7 +69,7 @@
       <div class="container">
         <div class="row gy-4">
           <div class="col-lg-4">
-            <a class="brand-mark footer-brand" href="{% url 'home' %}">GAME INN</a>
+            <a class="brand-mark footer-brand" href="{% url 'home' %}">{{ business.business_name|default:"GAME INN" }}</a>
             <p>Premium indoor gaming and memorable experiences in Bengaluru.</p>
           </div>
           <div class="col-md-4 col-lg-3">
@@ -79,7 +79,8 @@
           <div class="col-md-4 col-lg-3">
             <h6>Reach Us</h6>
             {% if business.email %}<p><a href="mailto:{{ business.email }}">{{ business.email }}</a></p>{% endif %}
-            {% if business.phone %}<p><a href="tel:{{ business.phone }}">{{ business.phone }}</a></p>{% endif %}
+            {% if business.phone %}<p><a href="{{ business.phone_uri }}">{{ business.phone }}</a></p>{% endif %}
+            {% if business.whatsapp_phone %}<p><a href="{{ business.whatsapp_uri }}" target="_blank" rel="noopener noreferrer">WhatsApp</a></p>{% endif %}
           </div>
           <div class="col-md-4 col-lg-2">
             <h6>Explore</h6>

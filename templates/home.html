@@ -153,7 +153,8 @@
         <div class="contact-lines">
           {% if business.address %}<p><i class="bi bi-geo-alt"></i><span>{{ business.address }}</span></p>{% endif %}
           {% if business.email %}<p><i class="bi bi-envelope"></i><a href="mailto:{{ business.email }}">{{ business.email }}</a></p>{% endif %}
-          {% if business.phone %}<p><i class="bi bi-telephone"></i><a href="tel:{{ business.phone }}">{{ business.phone }}</a></p>{% endif %}
+          {% if business.phone %}<p><i class="bi bi-telephone"></i><a href="{{ business.phone_uri }}">{{ business.phone }}</a></p>{% endif %}
+          {% if business.whatsapp_phone %}<p><i class="bi bi-whatsapp"></i><a href="{{ business.whatsapp_uri }}" target="_blank" rel="noopener noreferrer">WhatsApp</a></p>{% endif %}
         </div>
       </div>
       {% if business.map_link %}

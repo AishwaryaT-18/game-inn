@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+
+{% block title %}Business Settings | Game Inn{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="form-panel">
+      <h1 class="mb-4">Business Settings</h1>
+      <form method="post">
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="mb-3">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="text-muted-custom small">{{ field.help_text }}</div>{% endif %}
+            {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|join:', ' }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger">{{ form.non_field_errors|join:', ' }}</div>
+        {% endif %}
+        <button type="submit" class="btn btn-primary">Save Business Settings</button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

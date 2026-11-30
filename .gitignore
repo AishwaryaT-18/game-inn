@@ -30,3 +30,4 @@ test-output.txt
 # OS files
 .DS_Store
 Thumbs.db
+test_db.sqlite3

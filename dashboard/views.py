@@ -1,11 +1,15 @@
 from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count, Q, Sum
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from bookings.models import Booking
-from games.models import Game
+from games.forms import BusinessSettingsForm
+from games.models import BusinessSettings, Game
 from payments.models import PaymentTransaction
 
 
@@ -29,6 +33,10 @@ def dashboard_overview(request):
 
     context = {
         "today": today,
+        "can_manage_business_settings": (
+            request.user.is_superuser
+            or request.user.has_perm("games.change_businesssettings")
+        ),
         "today_revenue": total_revenue,
         "today_bookings": today_bookings.count(),
         "active_sessions": active_sessions,
@@ -96,3 +104,34 @@ def dashboard_payments(request):
     page_obj = paginator.get_page(request.GET.get("page"))
     context = {"transactions": page_obj, "search": search}
     return render(request, "dashboard/payments.html", context)
+
+
+@login_required
+def dashboard_business_settings(request):
+    if not (
+        request.user.is_superuser
+        or (
+            request.user.is_staff
+            and request.user.has_perm("games.change_businesssettings")
+        )
+    ):
+        raise PermissionDenied
+
+    business = BusinessSettings.objects.filter(is_active=True).first()
+    if business is None:
+        messages.error(
+            request,
+            "No active Business Settings record exists. Create one in Django admin before editing.",
+        )
+        return redirect("dashboard")
+
+    if request.method == "POST":
+        form = BusinessSettingsForm(request.POST, instance=business)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Business settings have been updated.")
+            return redirect("dashboard_business_settings")
+    else:
+        form = BusinessSettingsForm(instance=business)
+
+    return render(request, "dashboard/business_settings.html", {"form": form})
