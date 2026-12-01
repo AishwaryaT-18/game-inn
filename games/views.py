@@ -1,9 +1,17 @@
+import logging
+import smtplib
+
+from django.conf import settings
 from django.contrib import messages
+from django.core.mail import EmailMessage
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .forms import ContactForm
 from .models import BusinessSettings, Game, GalleryImage
+
+
+logger = logging.getLogger(__name__)
 
 
 def get_business_settings():
@@ -48,8 +56,55 @@ def contact(request):
     if request.method == "POST":
         form = ContactForm(request.POST)
         if form.is_valid():
-            form.save()
-            messages.success(request, "Your message has been received. We will get back to you soon.")
+            contact_message = form.save()
+            notification = EmailMessage(
+                subject="New contact form submission - Game Inn",
+                body=(
+                    f"Name: {contact_message.name}\n"
+                    f"Email: {contact_message.email}\n"
+                    f"Phone: {contact_message.phone}\n\n"
+                    f"Message:\n{contact_message.message}"
+                ),
+                from_email=settings.EMAIL_HOST_USER,
+                to=[settings.CONTACT_NOTIFICATION_EMAIL],
+                reply_to=[contact_message.email],
+            )
+            try:
+                if not all(
+                    (
+                        settings.EMAIL_HOST,
+                        settings.EMAIL_HOST_USER,
+                        settings.EMAIL_HOST_PASSWORD,
+                        settings.CONTACT_NOTIFICATION_EMAIL,
+                    )
+                ):
+                    raise smtplib.SMTPException(
+                        "SMTP configuration is incomplete."
+                    )
+                sent_count = notification.send(fail_silently=False)
+            except (smtplib.SMTPException, OSError) as exc:
+                logger.error(
+                    "Contact notification email failed (%s).",
+                    type(exc).__name__,
+                )
+                messages.error(
+                    request,
+                    "Your message has been received, but we could not send the email notification.",
+                )
+            else:
+                if sent_count:
+                    messages.success(
+                        request,
+                        "Your message has been received. We will get back to you soon.",
+                    )
+                else:
+                    logger.error(
+                        "Contact notification email was not accepted by the configured email backend."
+                    )
+                    messages.error(
+                        request,
+                        "Your message has been received, but we could not send the email notification.",
+                    )
             return redirect("contact")
     else:
         form = ContactForm()

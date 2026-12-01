@@ -1,8 +1,10 @@
 from decimal import Decimal
+from unittest.mock import patch
 
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .forms import BusinessSettingsForm
@@ -117,7 +119,15 @@ class GameModelTests(TestCase):
             response = self.client.get(path)
             self.assertIn(response.status_code, [200, 302])
 
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        EMAIL_HOST="smtp.gmail.com",
+        EMAIL_HOST_USER="sender@gmail.com",
+        EMAIL_HOST_PASSWORD="test-app-password",
+        CONTACT_NOTIFICATION_EMAIL="notifications@gmail.com",
+    )
     def test_contact_form_rejects_invalid_email_and_saves_valid_message(self):
+        mail.outbox = []
         invalid_response = self.client.post(
             "/contact/",
             {
@@ -161,3 +171,68 @@ class GameModelTests(TestCase):
         response = self.client.get(reverse("game_detail", args=[game.slug]))
 
         self.assertEqual(response.status_code, 404)
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    EMAIL_HOST="smtp.gmail.com",
+    EMAIL_HOST_USER="sender@gmail.com",
+    EMAIL_HOST_PASSWORD="test-app-password",
+    CONTACT_NOTIFICATION_EMAIL="notifications@gmail.com",
+)
+class ContactFormEmailTests(TestCase):
+    def setUp(self):
+        mail.outbox = []
+        self.form_data = {
+            "name": "Test Customer",
+            "email": "test@example.com",
+            "phone": "+919900000003",
+            "message": "Please call me back.",
+        }
+
+    def test_valid_submission_saves_message_and_sends_notification(self):
+        response = self.client.post("/contact/", self.form_data, follow=True)
+
+        self.assertEqual(ContactMessage.objects.count(), 1)
+        self.assertEqual(len(mail.outbox), 1)
+        notification = mail.outbox[0]
+        self.assertEqual(notification.to, ["notifications@gmail.com"])
+        self.assertEqual(notification.from_email, "sender@gmail.com")
+        self.assertEqual(notification.reply_to, ["test@example.com"])
+        for detail in self.form_data.values():
+            self.assertIn(detail, notification.body)
+        self.assertContains(response, "Your message has been received.")
+
+    def test_invalid_submission_does_not_save_or_send_notification(self):
+        invalid_data = {**self.form_data, "email": "not-an-email"}
+
+        response = self.client.post("/contact/", invalid_data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("email", response.context["form"].errors)
+        self.assertEqual(ContactMessage.objects.count(), 0)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_get_does_not_send_notification(self):
+        response = self.client.get("/contact/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 0)
+
+    @patch("games.views.EmailMessage.send", side_effect=OSError("SMTP unavailable"))
+    def test_email_failure_keeps_message_and_does_not_report_success(
+        self,
+        send_email,
+    ):
+        response = self.client.post("/contact/", self.form_data, follow=True)
+
+        self.assertEqual(ContactMessage.objects.count(), 1)
+        send_email.assert_called_once_with(fail_silently=False)
+        self.assertContains(
+            response,
+            "Your message has been received, but we could not send the email notification.",
+        )
+        self.assertNotContains(
+            response,
+            "Your message has been received. We will get back to you soon.",
+        )

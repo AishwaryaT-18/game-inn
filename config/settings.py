@@ -651,6 +651,11 @@ EMAIL_HOST_USER = os.getenv(
     "EMAIL_HOST_USER", ""
 ).strip()
 
+CONTACT_NOTIFICATION_EMAIL = (
+    os.getenv("CONTACT_NOTIFICATION_EMAIL", "").strip()
+    or EMAIL_HOST_USER
+)
+
 EMAIL_HOST_PASSWORD = os.getenv(
     "EMAIL_HOST_PASSWORD", ""
 )
