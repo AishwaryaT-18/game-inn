@@ -25,6 +25,7 @@ urlpatterns = [
     path("", include("bookings.urls")),
     path("", include("accounts.urls")),
     path("", include("dashboard.urls")),
+    path("", include("payments.urls")),
 ]
 
 if settings.DEBUG:

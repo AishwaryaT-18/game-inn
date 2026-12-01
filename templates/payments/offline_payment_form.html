@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+
+{% block title %}Record Walk-in Payment | Game Inn{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="form-panel mx-auto" style="max-width: 640px">
+      <h1 class="mb-3">Record walk-in payment</h1>
+      <p>
+        {{ booking.booking_code }} - {{ booking.game.name }}<br />
+        Total ₹{{ booking.total_price }} | Received ₹{{ booking.amount_received }} |
+        Outstanding ₹{{ booking.outstanding_amount }}
+      </p>
+      <form method="post">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger">{{ form.non_field_errors|join:', ' }}</div>
+        {% endif %}
+        {% for field in form %}
+          <div class="mb-3">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="text-danger small">{{ field.errors|join:', ' }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary">Record receipt</button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

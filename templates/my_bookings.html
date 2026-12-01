@@ -20,21 +20,40 @@
               <th>Game</th>
               <th>Date</th>
               <th>Time</th>
+              <th>Duration / Units</th>
               <th>Total</th>
+              <th>Source</th>
               <th>Status</th>
               <th>Payment</th>
+              <th>Method / Reference</th>
             </tr>
           </thead>
           <tbody>
             {% for booking in bookings %}
             <tr>
-              <td>{{ booking.booking_code }}</td>
+              <td>
+                {{ booking.booking_code }}
+                <a class="d-block small" href="{% url 'booking_detail' booking.id %}">View Details</a>
+              </td>
               <td>{{ booking.game.name }}</td>
               <td>{{ booking.booking_date }}</td>
-              <td>{{ booking.start_time }} / {{ booking.duration_hours }}h</td>
-              <td>₹{{ booking.total_price }}</td>
+              <td>{{ booking.start_time }} &ndash; {{ booking.end_datetime|time:"H:i" }}</td>
+              <td>{{ booking.duration_hours }}h / {{ booking.units }}</td>
+              <td>
+                ₹{{ booking.total_price }}
+                {% if booking.booking_source == 'offline' %}
+                  <small class="d-block">Received ₹{{ booking.amount_received }}</small>
+                  <small class="d-block">Due ₹{{ booking.outstanding_amount }}</small>
+                {% endif %}
+              </td>
+              <td>{{ booking.get_booking_source_display }}</td>
               <td>
                 <span class="badge text-bg-info">{{ booking.lifecycle_label }}</span>
+                {% if upi_test_mode_enabled and booking.status == 'pending_payment' or upi_test_mode_enabled and booking.status == 'pending' %}
+                  {% if booking.payment_status == 'pending' or booking.payment_status == 'unpaid' or booking.payment_status == 'failed' %}
+                  <a class="btn btn-sm btn-outline-primary ms-2" href="{% url 'submit_upi_payment' booking.id %}">Pay Now</a>
+                  {% endif %}
+                {% endif %}
                 {% if booking.can_customer_cancel %}
                   <form method="post" action="{% url 'cancel_booking' booking.id %}" class="d-inline ms-2">
                     {% csrf_token %}
@@ -43,6 +62,16 @@
                 {% endif %}
               </td>
               <td><span class="badge text-bg-secondary">{{ booking.get_payment_status_display }}</span></td>
+              <td>
+                {% with payment=booking.payments.first %}
+                  {% if payment %}
+                    {{ payment.get_payment_method_display }}
+                    {% if payment.transaction_id %}<br><small>{{ payment.transaction_id }}</small>{% endif %}
+                  {% else %}
+                    —
+                  {% endif %}
+                {% endwith %}
+              </td>
             </tr>
             {% endfor %}
           </tbody>

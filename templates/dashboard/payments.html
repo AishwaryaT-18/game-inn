@@ -7,8 +7,21 @@
   <div class="container">
     <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
       <h1 class="mb-0">Payments</h1>
-      <form method="get" class="d-flex gap-2">
+      <form method="get" class="d-flex gap-2 flex-wrap">
         <input type="text" name="q" value="{{ search }}" class="form-control" placeholder="Search booking" />
+        <select name="status" class="form-select">
+          <option value="">All payment statuses</option>
+          {% for value, label in payment_status_choices %}
+            <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <select name="source" class="form-select">
+          <option value="">All sources</option>
+          {% for value, label in booking_source_choices %}
+            <option value="{{ value }}" {% if selected_source == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <input type="date" name="date" value="{{ date_filter }}" class="form-control" />
         <button type="submit" class="btn btn-primary">Filter</button>
       </form>
     </div>
@@ -19,9 +32,14 @@
           <tr>
             <th>Booking</th>
             <th>Customer</th>
+            <th>Game</th>
             <th>Amount</th>
             <th>Method</th>
             <th>Status</th>
+            <th>Reference</th>
+            <th>Source / Created</th>
+            <th>Verified / Recorded by</th>
+            {% if can_verify_payments %}<th>Actions</th>{% endif %}
           </tr>
         </thead>
         <tbody>
@@ -29,12 +47,59 @@
           <tr>
             <td>{{ payment.booking.booking_code }}</td>
             <td>{{ payment.booking.user.get_full_name|default:payment.booking.user.username }}</td>
-            <td>₹{{ payment.amount }}</td>
+            <td>{{ payment.booking.game.name }}</td>
+            <td>
+              ₹{{ payment.amount }}
+              {% if payment.refunded_amount %}<small class="d-block">Refunded ₹{{ payment.refunded_amount }}</small>{% endif %}
+            </td>
             <td>{{ payment.get_payment_method_display }}</td>
             <td><span class="badge text-bg-secondary">{{ payment.get_status_display }}</span></td>
+            <td>{{ payment.transaction_id|default:"—" }}</td>
+            <td>{{ payment.booking.get_booking_source_display }}<br><small>{{ payment.created_at }}</small></td>
+            <td>
+              {% if payment.verified_by %}
+                {% if payment.recorded_by %}
+                  Recorded by {{ payment.recorded_by.get_full_name|default:payment.recorded_by.username }}
+                {% else %}
+                  Verified by {{ payment.verified_by.get_full_name|default:payment.verified_by.username }}
+                {% endif %}
+              {% else %}
+                —
+              {% endif %}
+              {% if payment.verified_at %}<br><small>{{ payment.verified_at }}</small>{% endif %}
+              {% if payment.notes %}<br><small>{{ payment.notes }}</small>{% endif %}
+            </td>
+            {% if can_verify_payments %}
+              <td>
+                {% if payment.status == 'verification_pending' and payment.payment_method == 'upi' %}
+                  <form method="post" action="{% url 'verify_upi_payment' payment.id %}" class="mb-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="verify" />
+                    <button type="submit" class="btn btn-sm btn-success">Verify</button>
+                  </form>
+                  <form method="post" action="{% url 'verify_upi_payment' payment.id %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="reject" />
+                    <input type="text" name="reason" required maxlength="200" class="form-control form-control-sm mb-1" placeholder="Rejection reason" />
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
+                  </form>
+                {% elif payment.status == 'refund_pending' or payment.status == 'partially_refunded' %}
+                  <small>Only record a refund after the manual refund is completed.</small>
+                  <form method="post" action="{% url 'confirm_manual_refund' payment.id %}">
+                    {% csrf_token %}
+                    <input type="number" name="refund_amount" required min="0.01" step="0.01" class="form-control form-control-sm mb-1" placeholder="Refund amount" />
+                    <input type="text" name="refund_reference" required maxlength="120" class="form-control form-control-sm mb-1" placeholder="Refund reference" />
+                    <input type="text" name="reason" required maxlength="200" class="form-control form-control-sm mb-1" placeholder="Refund confirmation notes" />
+                    <button type="submit" class="btn btn-sm btn-outline-warning">Record completed refund</button>
+                  </form>
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+            {% endif %}
           </tr>
           {% empty %}
-          <tr><td colspan="5" class="text-center text-muted-custom">No payment records found.</td></tr>
+          <tr><td colspan="10" class="text-center text-muted-custom">No payment records found.</td></tr>
           {% endfor %}
         </tbody>
       </table>

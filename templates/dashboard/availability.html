@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block title %}Session Availability | Game Inn{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+      <h1 class="mb-0">Booking Operations / Session Availability</h1>
+      <a href="{% url 'dashboard_bookings' %}" class="btn btn-ghost">Bookings</a>
+    </div>
+    <form method="get" class="d-flex gap-2 flex-wrap mb-4">
+      <input type="date" name="date" value="{{ date_filter }}" class="form-control" />
+      <select name="game" class="form-select">
+        <option value="">All games</option>
+        {% for game in games %}
+          <option value="{{ game.id }}" {% if selected_game == game.id|stringformat:'s' %}selected{% endif %}>{{ game.name }}</option>
+        {% endfor %}
+      </select>
+      <input type="time" name="time" value="{{ time_filter }}" class="form-control" aria-label="Filter by time" />
+      <button type="submit" class="btn btn-primary">Filter</button>
+    </form>
+
+    <div class="row g-3 mb-4">
+      <div class="col-md-4 col-xl-2"><div class="stat-card"><small>Upcoming</small><div class="stat-value">{{ upcoming_count }}</div></div></div>
+      <div class="col-md-4 col-xl-2"><div class="stat-card"><small>Active</small><div class="stat-value">{{ active_count }}</div></div></div>
+      <div class="col-md-4 col-xl-2"><div class="stat-card"><small>Completed</small><div class="stat-value">{{ completed_count }}</div></div></div>
+      <div class="col-md-4 col-xl-2"><div class="stat-card"><small>Pending payments</small><div class="stat-value">{{ pending_payment_count }}</div></div></div>
+      <div class="col-md-4 col-xl-2"><div class="stat-card"><small>Cancelled</small><div class="stat-value">{{ cancelled_count }}</div></div></div>
+      <div class="col-md-4 col-xl-2"><div class="stat-card"><small>Online / Offline</small><div class="stat-value">{{ online_count }} / {{ offline_count }}</div></div></div>
+    </div>
+
+    <div class="list-table">
+      <table class="table table-dark table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Game</th>
+            <th>Capacity</th>
+            <th>Occupied</th>
+            <th>Remaining</th>
+            <th>Source</th>
+            <th>Booking status</th>
+            <th>Payment status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in sessions %}
+            <tr>
+              <td>{{ row.booking.start_time }} - {{ row.booking.end_datetime|time:"H:i" }}</td>
+              <td>{{ row.booking.game.name }}</td>
+              <td>{{ row.capacity }}</td>
+              <td>{{ row.occupied }}</td>
+              <td>{{ row.available }}</td>
+              <td>
+                {% if row.booking.booking_source == 'offline' %}
+                  <span class="badge text-bg-warning">Booked at Game Inn</span>
+                {% else %}
+                  <span class="badge text-bg-primary">Online</span>
+                {% endif %}
+              </td>
+              <td><span class="badge text-bg-info">{{ row.booking.lifecycle_label }}</span></td>
+              <td><span class="badge text-bg-secondary">{{ row.booking.get_payment_status_display }}</span></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8" class="text-center text-muted-custom">No sessions match these filters.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

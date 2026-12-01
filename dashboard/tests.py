@@ -50,8 +50,8 @@ class DashboardAnalyticsTests(TestCase):
                 duration_hours=2,
                 players=2,
                 total_price=Decimal("500.00"),
-                status="confirmed",
-                payment_status="paid",
+                status="pending_payment",
+                payment_status="pending",
             )
             self.booking_two = Booking.objects.create(
                 booking_code="GI-DASH-002",
@@ -63,15 +63,17 @@ class DashboardAnalyticsTests(TestCase):
                 players=2,
                 total_price=Decimal("250.00"),
                 status="checked_in",
+                booking_source="offline",
                 payment_status="unpaid",
             )
-        PaymentTransaction.objects.create(
+        self.payment_one = PaymentTransaction.objects.create(
             booking=self.booking_one,
             amount=Decimal("500.00"),
             payment_method="upi",
-            status="successful",
+            status="verification_pending",
             transaction_id="TXN-1",
         )
+        self.payment_one.mark_paid(actor=self.staff)
         PaymentTransaction.objects.create(
             booking=self.booking_two,
             amount=Decimal("250.00"),
@@ -100,6 +102,54 @@ class DashboardAnalyticsTests(TestCase):
         self.assertEqual(response.context["total_customers"], 2)
         self.assertEqual(response.context["pending_payments"], 1)
         self.assertEqual(response.context["monthly_revenue"], Decimal("500.00"))
+
+    def test_payment_status_source_and_date_filters(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(
+            reverse("dashboard_payments"),
+            {
+                "status": "successful",
+                "source": "online",
+                "date": self.payment_one.created_at.date().isoformat(),
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["transactions"]), 1)
+        self.assertContains(response, "TXN-1")
+        self.assertNotContains(response, "TXN-2")
+
+    def test_session_availability_filters_by_date_game_and_time(self):
+        create_now = timezone.make_aware(
+            datetime.combine(date.today(), time(17, 0)),
+            timezone.get_current_timezone(),
+        )
+        with patch("bookings.models.timezone.now", return_value=create_now):
+            Booking.objects.create(
+                booking_code="GI-DASH-003",
+                user=self.customer,
+                game=self.game,
+                booking_date=date.today(),
+                start_time="19:00",
+                duration_hours=1,
+                status="confirmed",
+                booking_source="offline",
+                payment_status="pending",
+            )
+        self.client.force_login(self.staff)
+        response = self.client.get(
+            reverse("dashboard_availability"),
+            {
+                "date": date.today().isoformat(),
+                "game": str(self.game.pk),
+                "time": "19:30",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["online_count"], 1)
+        self.assertEqual(response.context["offline_count"], 1)
+        self.assertEqual(len(response.context["sessions"]), 2)
 
     def test_staff_without_dashboard_view_permissions_is_denied(self):
         limited_staff = User.objects.create_user(

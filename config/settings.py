@@ -670,6 +670,15 @@ DEFAULT_FROM_EMAIL = os.getenv(
     EMAIL_HOST_USER or "webmaster@localhost",
 ).strip()
 
+# Manual UPI testing only; this setting never verifies or transfers money.
+UPI_TEST_MODE_ENABLED = get_bool_env("UPI_TEST_MODE_ENABLED", False)
+UPI_ID = os.getenv("UPI_ID", "").strip()
+UPI_MERCHANT_NAME = os.getenv("UPI_MERCHANT_NAME", "Game Inn").strip()
+UPI_PAYMENT_INSTRUCTIONS = os.getenv(
+    "UPI_PAYMENT_INSTRUCTIONS",
+    "Pay using your UPI app, then submit the reference for staff verification.",
+).strip()
+
 if EMAIL_USE_TLS and EMAIL_USE_SSL:
     raise ImproperlyConfigured(
         "EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be True."

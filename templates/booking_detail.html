@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block title %}Booking {{ booking.booking_code }} | Game Inn{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div class="container page-header-inner">
+    <h1>Booking Details</h1>
+    <p class="text-muted-custom mb-0">{{ booking.booking_code }}</p>
+  </div>
+</section>
+
+<section class="section pt-0">
+  <div class="container">
+    <div class="info-panel">
+      <div class="row g-3">
+        <div class="col-md-6"><strong>Game:</strong> {{ booking.game.name }}</div>
+        <div class="col-md-6"><strong>Date:</strong> {{ booking.booking_date }}</div>
+        <div class="col-md-6"><strong>Time:</strong> {{ booking.start_time }} – {{ booking.end_datetime|time:"H:i" }}</div>
+        <div class="col-md-6"><strong>Duration / Units:</strong> {{ booking.duration_hours }} hours / {{ booking.units }}</div>
+        <div class="col-md-6"><strong>Booking source:</strong> {{ booking.get_booking_source_display }}</div>
+        <div class="col-md-6"><strong>Booking status:</strong> {{ booking.lifecycle_label }}</div>
+        <div class="col-md-6"><strong>Payment status:</strong> {{ booking.get_payment_status_display }}</div>
+        <div class="col-md-6"><strong>Total amount:</strong> ₹{{ booking.total_price }}</div>
+        {% if booking.booking_source == 'offline' %}
+          <div class="col-md-6"><strong>Amount received:</strong> ₹{{ booking.amount_received }}</div>
+          <div class="col-md-6"><strong>Outstanding amount:</strong> ₹{{ booking.outstanding_amount }}</div>
+        {% endif %}
+      </div>
+
+      <h2 class="h5 mt-4">Payment records</h2>
+      {% for payment in booking.payments.all %}
+        <div class="border-top py-3">
+          <div><strong>{{ payment.get_payment_method_display }}</strong> · {{ payment.get_status_display }} · ₹{{ payment.amount }}</div>
+          {% if payment.transaction_id %}<div>Reference: {{ payment.transaction_id }}</div>{% endif %}
+          <small class="text-muted-custom">{{ payment.created_at }}</small>
+        </div>
+      {% empty %}
+        <p class="text-muted-custom mb-0">No payment has been recorded.</p>
+      {% endfor %}
+
+      <a class="btn btn-ghost mt-3" href="{% url 'my_bookings' %}">Back to My Bookings</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

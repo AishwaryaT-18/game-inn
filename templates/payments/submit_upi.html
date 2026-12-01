@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+
+{% block title %}Manual UPI Testing | Game Inn{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div class="container page-header-inner">
+    <h1>Manual UPI testing</h1>
+  </div>
+</section>
+
+<section class="section pt-0">
+  <div class="container">
+    <div class="form-panel mx-auto" style="max-width: 720px">
+      <div class="alert alert-warning">
+        This is a manual testing flow, not an automated payment gateway. Never share
+        your UPI PIN, OTP, password, or card details. A screenshot or reference is
+        not proof of payment.
+      </div>
+      <dl class="row">
+        <dt class="col-sm-4">Booking</dt>
+        <dd class="col-sm-8">{{ booking.booking_code }} - {{ booking.game.name }}</dd>
+        <dt class="col-sm-4">Amount</dt>
+        <dd class="col-sm-8">₹{{ booking.total_price }}</dd>
+        <dt class="col-sm-4">UPI ID</dt>
+        <dd class="col-sm-8">{{ upi_id|default:"Not configured" }}</dd>
+        <dt class="col-sm-4">Merchant</dt>
+        <dd class="col-sm-8">{{ merchant_name }}</dd>
+      </dl>
+      {% if upi_payment_uri %}
+        <p><a class="btn btn-outline-primary" href="{{ upi_payment_uri }}">Open your UPI app</a></p>
+      {% endif %}
+      <p class="text-muted-custom">{{ payment_instructions }}</p>
+      <form method="post">
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="mb-3">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+            {% if field.errors %}<div class="text-danger small">{{ field.errors|join:', ' }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger">{{ form.non_field_errors|join:', ' }}</div>
+        {% endif %}
+        <button type="submit" class="btn btn-primary">Submit for manual verification</button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

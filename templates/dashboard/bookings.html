@@ -8,6 +8,9 @@
     <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
       <h1 class="mb-0">Bookings</h1>
       <div class="d-flex gap-2 flex-wrap">
+        {% if can_create_offline_booking %}
+          <a href="{% url 'create_offline_booking' %}" class="btn btn-primary">New walk-in booking</a>
+        {% endif %}
         <form method="get" class="d-flex gap-2">
           <input type="text" name="q" value="{{ search }}" class="form-control" placeholder="Search booking code" />
           <select name="status" class="form-select">
@@ -16,6 +19,25 @@
               <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
+          <select name="source" class="form-select">
+            <option value="">All sources</option>
+            {% for value, label in booking_source_choices %}
+              <option value="{{ value }}" {% if selected_source == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <select name="payment_status" class="form-select">
+            <option value="">All payment statuses</option>
+            {% for value, label in payment_status_choices %}
+              <option value="{{ value }}" {% if selected_payment_status == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <select name="game" class="form-select">
+            <option value="">All games</option>
+            {% for game in games %}
+              <option value="{{ game.id }}" {% if selected_game == game.id|stringformat:'s' %}selected{% endif %}>{{ game.name }}</option>
+            {% endfor %}
+          </select>
+          <input type="date" name="date" value="{{ date_filter }}" class="form-control" />
           <button type="submit" class="btn btn-primary">Filter</button>
         </form>
       </div>
@@ -30,7 +52,10 @@
             <th>Game</th>
             <th>Date</th>
             <th>Amount</th>
-            <th>Status</th>
+            <th>Booking status</th>
+            <th>Payment status</th>
+            <th>Source</th>
+            {% if can_manage_bookings or can_record_offline_payments %}<th>Actions</th>{% endif %}
           </tr>
         </thead>
         <tbody>
@@ -41,10 +66,40 @@
             <td>{{ booking.game.name }}</td>
             <td>{{ booking.booking_date }}</td>
             <td>₹{{ booking.total_price }}</td>
-            <td><span class="badge text-bg-info">{{ booking.get_status_display }}</span></td>
+            <td><span class="badge text-bg-info">{{ booking.lifecycle_label }}</span></td>
+            <td><span class="badge text-bg-secondary">{{ booking.get_payment_status_display }}</span></td>
+            <td>{{ booking.get_booking_source_display }}</td>
+            {% if can_manage_bookings or can_record_offline_payments %}
+              <td>
+                {% if can_manage_bookings and booking.status == 'confirmed' and booking.start_datetime <= now and booking.end_datetime > now %}
+                  <form method="post" action="{% url 'manage_booking_session' booking.id %}" class="mb-1">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="start" />
+                    <button type="submit" class="btn btn-sm btn-success">Start session</button>
+                  </form>
+                {% elif can_manage_bookings and booking.status == 'in_progress' or can_manage_bookings and booking.status == 'checked_in' %}
+                  <form method="post" action="{% url 'manage_booking_session' booking.id %}" class="mb-1">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="complete" />
+                    <button type="submit" class="btn btn-sm btn-outline-success">Complete session</button>
+                  </form>
+                {% endif %}
+                {% if can_record_offline_payments and booking.booking_source == 'offline' and booking.outstanding_amount > 0 %}
+                  <a href="{% url 'record_offline_payment' booking.id %}" class="btn btn-sm btn-outline-primary mb-1">Record payment</a>
+                {% endif %}
+                {% if can_manage_bookings and booking.can_customer_cancel %}
+                  <form method="post" action="{% url 'manage_booking_session' booking.id %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="cancel" />
+                    <input type="text" name="reason" required maxlength="200" class="form-control form-control-sm mb-1" placeholder="Cancellation reason" />
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+                  </form>
+                {% endif %}
+              </td>
+            {% endif %}
           </tr>
           {% empty %}
-          <tr><td colspan="6" class="text-center text-muted-custom">No booking records found.</td></tr>
+          <tr><td colspan="{% if can_manage_bookings or can_record_offline_payments %}9{% else %}8{% endif %}" class="text-center text-muted-custom">No booking records found.</td></tr>
           {% endfor %}
         </tbody>
       </table>
