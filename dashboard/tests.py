@@ -103,6 +103,15 @@ class DashboardAnalyticsTests(TestCase):
         self.assertEqual(response.context["pending_payments"], 1)
         self.assertEqual(response.context["monthly_revenue"], Decimal("500.00"))
 
+    def test_bookings_dashboard_lists_records_for_authorized_staff(self):
+        self.client.force_login(self.staff)
+
+        response = self.client.get(reverse("dashboard_bookings"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.booking_one.booking_code)
+        self.assertContains(response, self.booking_two.booking_code)
+
     def test_payment_status_source_and_date_filters(self):
         self.client.force_login(self.staff)
         response = self.client.get(

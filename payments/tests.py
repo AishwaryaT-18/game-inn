@@ -230,6 +230,61 @@ class PaymentTransactionTests(TestCase):
     UPI_ID="gameinn@example",
     UPI_MERCHANT_NAME="Game Inn Testing",
 )
+class BookingAndPaymentAdminTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            username="operations_admin",
+            email="admin@example.com",
+            password="StrongPass123!",
+        )
+        self.customer = User.objects.create_user(
+            username="operations_customer",
+            password="StrongPass123!",
+        )
+        self.game = Game.objects.create(
+            name="Operations Admin Game",
+            category="arcade",
+            description="Admin list regression test.",
+            pricing_per_hour=Decimal("100.00"),
+            min_duration=30,
+            max_duration=120,
+        )
+        self.booking = Booking.objects.create(
+            booking_code="GI-ADMIN-LIST-01",
+            user=self.customer,
+            game=self.game,
+            booking_date=date.today() + timedelta(days=1),
+            start_time="18:00",
+            duration_hours=1,
+        )
+        self.payment = PaymentTransaction.objects.create(
+            booking=self.booking,
+            amount=self.booking.total_price,
+            payment_method="cash",
+            status="pending",
+        )
+        self.client.force_login(self.admin)
+
+    def test_booking_and_payment_admin_lists_render(self):
+        booking_response = self.client.get(
+            reverse("admin:bookings_booking_changelist")
+        )
+        payment_response = self.client.get(
+            reverse("admin:payments_paymenttransaction_changelist")
+        )
+
+        self.assertEqual(booking_response.status_code, 200)
+        self.assertContains(booking_response, self.booking.booking_code)
+        self.assertEqual(payment_response.status_code, 200)
+        self.assertContains(payment_response, self.booking.booking_code)
+        self.assertContains(payment_response, self.payment.get_status_display())
+
+
+@override_settings(
+    UPI_TEST_MODE_ENABLED=True,
+    UPI_ID="gameinn@example",
+    UPI_MERCHANT_NAME="Game Inn Testing",
+)
 class ManualUPIFlowTests(TestCase):
     def setUp(self):
         self.customer = User.objects.create_user(

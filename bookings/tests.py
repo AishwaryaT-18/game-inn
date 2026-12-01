@@ -693,6 +693,14 @@ class OfflineBookingOperationsTests(TestCase):
         self.client.force_login(self.staff)
         return self.client.post(reverse("create_offline_booking"), data)
 
+    def test_offline_booking_form_loads_for_authorized_staff(self):
+        self.client.force_login(self.staff)
+
+        response = self.client.get(reverse("create_offline_booking"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Book a walk-in session")
+
     def test_guest_booking_records_partial_payment_and_reuses_phone(self):
         response = self._submit_guest_booking()
         self.assertRedirects(response, reverse("dashboard_bookings"))

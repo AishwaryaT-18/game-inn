@@ -223,13 +223,14 @@ def create_offline_booking(request):
             )
             return redirect("dashboard_bookings")
 
+    cleaned_data = getattr(form, "cleaned_data", {})
     return render(
         request,
         "dashboard/offline_booking_form.html",
         {
             "form": form,
-            "calculated_price": form.cleaned_data.get("calculated_price"),
-            "price_calculated": "calculated_price" in form.cleaned_data,
+            "calculated_price": cleaned_data.get("calculated_price"),
+            "price_calculated": "calculated_price" in cleaned_data,
         },
     )
 
