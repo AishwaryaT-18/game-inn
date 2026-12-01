@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.urls import reverse
 
 from .forms import BusinessSettingsForm
 from .models import BusinessSettings, ContactMessage, Game
@@ -141,4 +142,22 @@ class GameModelTests(TestCase):
             follow=True,
         )
         self.assertEqual(valid_response.status_code, 200)
+        self.assertContains(valid_response, "Your message has been received.")
         self.assertEqual(ContactMessage.objects.count(), 1)
+
+    def test_inactive_game_detail_is_not_publicly_available(self):
+        game = Game.objects.create(
+            name="Inactive Game",
+            category="pool",
+            description="Not currently available.",
+            image=None,
+            equipment_units=1,
+            pricing_per_hour=Decimal("100.00"),
+            min_duration=30,
+            max_duration=120,
+            status="inactive",
+        )
+
+        response = self.client.get(reverse("game_detail", args=[game.slug]))
+
+        self.assertEqual(response.status_code, 404)

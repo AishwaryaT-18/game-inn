@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.db import models
 
 from bookings.models import Booking
@@ -17,7 +18,7 @@ class PaymentTransaction(models.Model):
         ("refunded", "Refunded"),
     ]
 
-    booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="payments")
+    booking = models.ForeignKey(Booking, on_delete=models.PROTECT, related_name="payments")
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     payment_method = models.CharField(max_length=30, choices=PAYMENT_METHOD_CHOICES, default="cash")
     status = models.CharField(max_length=20, choices=PAYMENT_STATUS_CHOICES, default="pending")
@@ -28,13 +29,44 @@ class PaymentTransaction(models.Model):
     class Meta:
         ordering = ["-created_at"]
 
+    def _refund_status_is_unconfirmed(self):
+        if self.status != "refunded":
+            return False
+        if not self.pk or self._state.adding:
+            return True
+        current_status = (
+            type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first()
+        )
+        return current_status != "refunded"
+
+    def clean(self):
+        super().clean()
+        if self._refund_status_is_unconfirmed():
+            raise ValidationError(
+                {
+                    "status": (
+                        "Refund status cannot be set until a gateway-confirmed "
+                        "refund workflow is configured."
+                    )
+                }
+            )
+
+    def save(self, *args, **kwargs):
+        if self._refund_status_is_unconfirmed():
+            raise ValidationError(
+                {
+                    "status": (
+                        "Refund status cannot be set until a gateway-confirmed "
+                        "refund workflow is configured."
+                    )
+                }
+            )
+        super().save(*args, **kwargs)
+
     def mark_refunded(self, *, refund_transaction_id="", reason=""):
-        self.status = "refunded"
-        if refund_transaction_id:
-            self.transaction_id = refund_transaction_id
-        if reason:
-            self.notes = reason
-        self.save(update_fields=["status", "transaction_id", "notes"])
+        raise ValidationError(
+            "Refund status cannot be changed until a gateway-confirmed refund workflow is configured."
+        )
 
     def __str__(self):
         return f"{self.booking.booking_code} - {self.amount}"

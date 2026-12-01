@@ -25,7 +25,7 @@
       </div>
       <div class="col-lg-7">
         <div class="form-panel">
-          <form method="post">
+          <form method="post" id="bookingForm" data-business-timezone="{{ business_timezone }}">
             {% csrf_token %}
             {% for field in form %}
               <div class="mb-3">
@@ -46,4 +46,59 @@
     </div>
   </div>
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (() => {
+    const form = document.getElementById("bookingForm");
+    const dateInput = document.getElementById("id_booking_date");
+    const timeInput = document.getElementById("id_start_time");
+    const businessTimezone = form.dataset.businessTimezone;
+
+    function currentBusinessDateTime() {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: businessTimezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23"
+      }).formatToParts(new Date());
+      const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+      return {
+        date: `${values.year}-${values.month}-${values.day}`,
+        time: `${values.hour}:${values.minute}`
+      };
+    }
+
+    function validateBookingStart() {
+      const now = currentBusinessDateTime();
+      dateInput.min = now.date;
+      timeInput.min = dateInput.value === now.date ? now.time : "";
+      dateInput.setCustomValidity(
+        dateInput.value && dateInput.value < now.date
+          ? "Booking date must be today or in the future."
+          : ""
+      );
+      timeInput.setCustomValidity(
+        dateInput.value === now.date && timeInput.value && timeInput.value <= now.time
+          ? "Booking start time must be in the future."
+          : ""
+      );
+    }
+
+    dateInput.addEventListener("change", validateBookingStart);
+    timeInput.addEventListener("change", validateBookingStart);
+    form.addEventListener("submit", (event) => {
+      validateBookingStart();
+      if (!form.checkValidity()) {
+        event.preventDefault();
+        form.reportValidity();
+      }
+    });
+    validateBookingStart();
+  })();
+</script>
 {% endblock %}

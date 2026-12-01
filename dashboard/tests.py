@@ -1,10 +1,13 @@
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
+from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from bookings.models import Booking
 from games.models import BusinessSettings, Game
@@ -16,6 +19,11 @@ User = get_user_model()
 class DashboardAnalyticsTests(TestCase):
     def setUp(self):
         self.staff = User.objects.create_user(username="staffuser", password="StrongPass123!", is_staff=True)
+        dashboard_permissions = Permission.objects.filter(
+            content_type__app_label__in=("bookings", "games", "payments"),
+            codename__in=("view_booking", "view_game", "view_paymenttransaction"),
+        )
+        self.staff.user_permissions.add(*dashboard_permissions)
         self.customer = User.objects.create_user(username="customerA", password="StrongPass123!", email="customerA@example.com")
         self.customer_b = User.objects.create_user(username="customerB", password="StrongPass123!", email="customerB@example.com")
         self.game = Game.objects.create(
@@ -28,30 +36,35 @@ class DashboardAnalyticsTests(TestCase):
             min_duration=45,
             max_duration=180,
         )
-        self.booking_one = Booking.objects.create(
-            booking_code="GI-DASH-001",
-            user=self.customer,
-            game=self.game,
-            booking_date=date.today(),
-            start_time="18:00",
-            duration_hours=2,
-            players=2,
-            total_price=Decimal("500.00"),
-            status="confirmed",
-            payment_status="paid",
+        booking_creation_now = timezone.make_aware(
+            datetime.combine(date.today(), time(17, 0)),
+            timezone.get_current_timezone(),
         )
-        self.booking_two = Booking.objects.create(
-            booking_code="GI-DASH-002",
-            user=self.customer_b,
-            game=self.game,
-            booking_date=date.today(),
-            start_time="20:00",
-            duration_hours=1,
-            players=2,
-            total_price=Decimal("250.00"),
-            status="checked_in",
-            payment_status="unpaid",
-        )
+        with patch("bookings.models.timezone.now", return_value=booking_creation_now):
+            self.booking_one = Booking.objects.create(
+                booking_code="GI-DASH-001",
+                user=self.customer,
+                game=self.game,
+                booking_date=date.today(),
+                start_time="18:00",
+                duration_hours=2,
+                players=2,
+                total_price=Decimal("500.00"),
+                status="confirmed",
+                payment_status="paid",
+            )
+            self.booking_two = Booking.objects.create(
+                booking_code="GI-DASH-002",
+                user=self.customer_b,
+                game=self.game,
+                booking_date=date.today(),
+                start_time="20:00",
+                duration_hours=1,
+                players=2,
+                total_price=Decimal("250.00"),
+                status="checked_in",
+                payment_status="unpaid",
+            )
         PaymentTransaction.objects.create(
             booking=self.booking_one,
             amount=Decimal("500.00"),
@@ -74,14 +87,31 @@ class DashboardAnalyticsTests(TestCase):
 
     def test_dashboard_statistics_use_actual_records(self):
         self.client.force_login(self.staff)
-        response = self.client.get(reverse("dashboard"))
+        now = timezone.make_aware(
+            datetime.combine(date.today(), time(20, 30)),
+            timezone.get_current_timezone(),
+        )
+        with patch("dashboard.views.timezone.now", return_value=now):
+            response = self.client.get(reverse("dashboard"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["today_revenue"], Decimal("500.00"))
         self.assertEqual(response.context["today_bookings"], 2)
-        self.assertEqual(response.context["active_sessions"], 2)
+        self.assertEqual(response.context["active_sessions"], 1)
         self.assertEqual(response.context["total_customers"], 2)
         self.assertEqual(response.context["pending_payments"], 1)
         self.assertEqual(response.context["monthly_revenue"], Decimal("500.00"))
+
+    def test_staff_without_dashboard_view_permissions_is_denied(self):
+        limited_staff = User.objects.create_user(
+            username="limitedstaff",
+            password="StrongPass123!",
+            is_staff=True,
+        )
+        self.client.force_login(limited_staff)
+
+        for route in ("dashboard", "dashboard_bookings", "dashboard_games", "dashboard_payments"):
+            with self.subTest(route=route):
+                self.assertEqual(self.client.get(reverse(route)).status_code, 403)
 
     def test_business_settings_page_requires_authorized_staff(self):
         BusinessSettings.objects.create(
@@ -183,6 +213,13 @@ class DashboardAnalyticsTests(TestCase):
         self.assertEqual(business.phone, "+1 415-555-0123")
         self.assertEqual(business.email, "hello@example.com")
         self.assertEqual(business.whatsapp_phone, "+919686944325")
+        self.assertTrue(
+            LogEntry.objects.filter(
+                user=self.staff,
+                object_id=str(business.pk),
+                action_flag=CHANGE,
+            ).exists()
+        )
 
         for path in ("/", "/contact/"):
             public_response = self.client.get(path)

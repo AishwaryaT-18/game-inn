@@ -21,13 +21,17 @@ def _safe_next_url(request, fallback_url):
     return fallback_url
 
 
-def _rate_limited(request, key_prefix, limit=5, window_seconds=300):
+def _rate_limited(request, key_prefix, limit=5, window_seconds=300, *, increment=False):
     client_ip = request.META.get("HTTP_X_FORWARDED_FOR", request.META.get("REMOTE_ADDR", "unknown")).split(",")[0].strip()
     cache_key = f"auth:{key_prefix}:{client_ip}"
     tries = cache.get(cache_key, 0)
     if tries >= limit:
         return True
-    cache.set(cache_key, tries + 1, window_seconds)
+    if increment and not cache.add(cache_key, 1, window_seconds):
+        try:
+            cache.incr(cache_key)
+        except ValueError:
+            cache.add(cache_key, 1, window_seconds)
     return False
 
 
@@ -35,12 +39,21 @@ class LoginView(DjangoLoginView):
     template_name = "registration/login.html"
 
     def dispatch(self, request, *args, **kwargs):
-        if _rate_limited(request, "login", limit=6, window_seconds=300):
+        if request.method == "POST" and _rate_limited(
+            request, "login", limit=6, window_seconds=300
+        ):
             messages.error(request, "Too many failed login attempts. Please try again later.")
             return redirect("login")
         return super().dispatch(request, *args, **kwargs)
 
     def form_invalid(self, form):
+        _rate_limited(
+            self.request,
+            "login",
+            limit=6,
+            window_seconds=300,
+            increment=True,
+        )
         response = super().form_invalid(form)
         if self.request.method == "POST":
             messages.error(self.request, "Invalid username or password.")
@@ -52,7 +65,13 @@ class LoginView(DjangoLoginView):
 
 def register_view(request):
     if request.method == "POST":
-        if _rate_limited(request, "register", limit=5, window_seconds=600):
+        if _rate_limited(
+            request,
+            "register",
+            limit=5,
+            window_seconds=600,
+            increment=True,
+        ):
             messages.error(request, "Too many registrations from this device. Please try again later.")
             return redirect("register")
         form = RegistrationForm(request.POST)

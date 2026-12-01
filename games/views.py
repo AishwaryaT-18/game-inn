@@ -34,7 +34,7 @@ def games_listing(request):
 
 
 def game_detail(request, slug):
-    game = get_object_or_404(Game, slug=slug)
+    game = get_object_or_404(Game, slug=slug, status="active")
     return render(request, "game_detail.html", {"game": game})
 
 
@@ -49,7 +49,7 @@ def contact(request):
         form = ContactForm(request.POST)
         if form.is_valid():
             form.save()
-            messages.success(request, "Your message has been sent successfully. We will get back to you soon.")
+            messages.success(request, "Your message has been received. We will get back to you soon.")
             return redirect("contact")
     else:
         form = ContactForm()

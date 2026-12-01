@@ -34,8 +34,8 @@
               <td>{{ booking.start_time }} / {{ booking.duration_hours }}h</td>
               <td>₹{{ booking.total_price }}</td>
               <td>
-                <span class="badge text-bg-info">{{ booking.get_status_display }}</span>
-                {% if booking.status != 'cancelled' %}
+                <span class="badge text-bg-info">{{ booking.lifecycle_label }}</span>
+                {% if booking.can_customer_cancel %}
                   <form method="post" action="{% url 'cancel_booking' booking.id %}" class="d-inline ms-2">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>

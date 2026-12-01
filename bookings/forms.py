@@ -3,6 +3,8 @@ from decimal import Decimal
 from django import forms
 from django.utils import timezone
 
+from games.models import Game
+
 from .models import Booking
 
 
@@ -16,6 +18,10 @@ class BookingForm(forms.ModelForm):
             "duration_hours": forms.NumberInput(attrs={"step": "0.5", "min": "0.5"}),
             "notes": forms.Textarea(attrs={"rows": 4}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["game"].queryset = Game.objects.filter(status="active")
 
     def clean_booking_date(self):
         booking_date = self.cleaned_data["booking_date"]
@@ -35,6 +41,8 @@ class BookingForm(forms.ModelForm):
             return duration_hours
         if float(duration_hours) < 0.5:
             raise forms.ValidationError("Duration must be at least 30 minutes.")
+        if duration_hours % Decimal("0.5"):
+            raise forms.ValidationError("Duration must use 30-minute increments.")
         return duration_hours
 
     def clean(self):
@@ -54,13 +62,13 @@ class BookingForm(forms.ModelForm):
                     f"Maximum booking duration for {game.name} is {game.max_duration} minutes."
                 )
         if game and booking_date and start_time and duration_hours:
-            overlaps = Booking.find_overlapping_bookings(
+            if not Booking.has_available_capacity(
                 game.pk,
                 booking_date,
                 start_time,
                 duration_hours,
+                game.equipment_units,
                 exclude_booking_id=self.instance.pk,
-            )
-            if overlaps and len(overlaps) >= game.equipment_units:
+            ):
                 raise forms.ValidationError("This slot is already fully booked for the selected game.")
         return cleaned_data

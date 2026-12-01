@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -9,6 +10,27 @@ User = get_user_model()
 
 
 class AccountFlowTests(TestCase):
+    def test_login_rate_limit_counts_failed_posts_not_page_views(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+        for _ in range(8):
+            self.assertEqual(self.client.get(reverse("login")).status_code, 200)
+
+        for _ in range(6):
+            response = self.client.post(
+                reverse("login"),
+                {"username": "missing-user", "password": "WrongPassword123!"},
+            )
+            self.assertEqual(response.status_code, 200)
+
+        blocked_response = self.client.post(
+            reverse("login"),
+            {"username": "missing-user", "password": "WrongPassword123!"},
+        )
+        self.assertEqual(blocked_response.status_code, 302)
+        self.assertRedirects(blocked_response, reverse("login"), fetch_redirect_response=False)
+
     def test_registration_creates_customer_profile_and_logs_user_in(self):
         response = self.client.post(
             reverse("register"),
