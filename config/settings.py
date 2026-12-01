@@ -656,6 +656,18 @@ CONTACT_NOTIFICATION_EMAIL = (
     or EMAIL_HOST_USER
 )
 
+CONTACT_EMAIL_PROVIDER = os.getenv(
+    "CONTACT_EMAIL_PROVIDER", "smtp"
+).strip().lower()
+
+if CONTACT_EMAIL_PROVIDER not in ("smtp", "resend"):
+    raise ImproperlyConfigured(
+        "CONTACT_EMAIL_PROVIDER must be either smtp or resend."
+    )
+
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+RESEND_FROM_EMAIL = os.getenv("RESEND_FROM_EMAIL", "").strip()
+
 EMAIL_HOST_PASSWORD = os.getenv(
     "EMAIL_HOST_PASSWORD", ""
 )

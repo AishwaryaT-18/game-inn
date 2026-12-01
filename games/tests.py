@@ -1,5 +1,9 @@
+import io
+import json
 from decimal import Decimal
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+from urllib.error import HTTPError, URLError
+from urllib.request import Request
 
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -125,6 +129,9 @@ class GameModelTests(TestCase):
         EMAIL_HOST_USER="sender@gmail.com",
         EMAIL_HOST_PASSWORD="test-app-password",
         CONTACT_NOTIFICATION_EMAIL="notifications@gmail.com",
+        CONTACT_EMAIL_PROVIDER="smtp",
+        RESEND_API_KEY="",
+        RESEND_FROM_EMAIL="",
     )
     def test_contact_form_rejects_invalid_email_and_saves_valid_message(self):
         mail.outbox = []
@@ -179,6 +186,9 @@ class GameModelTests(TestCase):
     EMAIL_HOST_USER="sender@gmail.com",
     EMAIL_HOST_PASSWORD="test-app-password",
     CONTACT_NOTIFICATION_EMAIL="notifications@gmail.com",
+    CONTACT_EMAIL_PROVIDER="smtp",
+    RESEND_API_KEY="",
+    RESEND_FROM_EMAIL="",
 )
 class ContactFormEmailTests(TestCase):
     def setUp(self):
@@ -190,7 +200,7 @@ class ContactFormEmailTests(TestCase):
             "message": "Please call me back.",
         }
 
-    def test_valid_submission_saves_message_and_sends_notification(self):
+    def test_smtp_provider_sends_notification_without_resend_credentials(self):
         response = self.client.post("/contact/", self.form_data, follow=True)
 
         self.assertEqual(ContactMessage.objects.count(), 1)
@@ -201,6 +211,66 @@ class ContactFormEmailTests(TestCase):
         self.assertEqual(notification.reply_to, ["test@example.com"])
         for detail in self.form_data.values():
             self.assertIn(detail, notification.body)
+        self.assertContains(response, "Your message has been received.")
+
+    @override_settings(
+        CONTACT_EMAIL_PROVIDER="resend",
+        EMAIL_HOST="",
+        EMAIL_HOST_USER="",
+        EMAIL_HOST_PASSWORD="",
+        RESEND_API_KEY="test-resend-api-key",
+        RESEND_FROM_EMAIL="onboarding@resend.dev",
+    )
+    @patch("games.views.EmailMessage.send")
+    @patch("games.views.urlopen")
+    def test_resend_provider_sends_expected_https_request(
+        self,
+        open_url,
+        send_smtp_email,
+    ):
+        response_mock = MagicMock()
+        response_mock.status = 200
+        response_mock.__enter__.return_value = response_mock
+        open_url.return_value = response_mock
+
+        response = self.client.post("/contact/", self.form_data, follow=True)
+
+        self.assertEqual(ContactMessage.objects.count(), 1)
+        open_url.assert_called_once()
+        request = open_url.call_args.args[0]
+        self.assertIsInstance(request, Request)
+        self.assertEqual(request.full_url, "https://api.resend.com/emails")
+        self.assertEqual(request.method, "POST")
+        self.assertEqual(
+            request.get_header("Authorization"),
+            "Bearer test-resend-api-key",
+        )
+        self.assertEqual(
+            request.get_header("User-agent"),
+            "GameInnContactMailer/1.0",
+        )
+        self.assertEqual(request.get_header("Accept"), "application/json")
+        self.assertEqual(
+            request.get_header("Content-type"),
+            "application/json",
+        )
+        self.assertEqual(
+            json.loads(request.data.decode("utf-8")),
+            {
+                "from": "onboarding@resend.dev",
+                "to": ["notifications@gmail.com"],
+                "subject": "New contact form submission - Game Inn",
+                "text": (
+                    "Name: Test Customer\n"
+                    "Email: test@example.com\n"
+                    "Phone: +919900000003\n\n"
+                    "Message:\nPlease call me back."
+                ),
+                "reply_to": ["test@example.com"],
+            },
+        )
+        send_smtp_email.assert_not_called()
+        self.assertEqual(len(mail.outbox), 0)
         self.assertContains(response, "Your message has been received.")
 
     def test_invalid_submission_does_not_save_or_send_notification(self):
@@ -235,4 +305,78 @@ class ContactFormEmailTests(TestCase):
         self.assertNotContains(
             response,
             "Your message has been received. We will get back to you soon.",
+        )
+
+    @override_settings(
+        CONTACT_EMAIL_PROVIDER="resend",
+        EMAIL_HOST="",
+        EMAIL_HOST_USER="",
+        EMAIL_HOST_PASSWORD="",
+        RESEND_API_KEY="test-resend-api-key",
+        RESEND_FROM_EMAIL="onboarding@resend.dev",
+    )
+    @patch("games.views.urlopen", side_effect=URLError("Resend unavailable"))
+    def test_resend_failure_keeps_message_and_does_not_report_success(
+        self,
+        open_url,
+    ):
+        response = self.client.post("/contact/", self.form_data, follow=True)
+
+        self.assertEqual(ContactMessage.objects.count(), 1)
+        open_url.assert_called_once()
+        self.assertContains(
+            response,
+            "Your message has been received, but we could not send the email notification.",
+        )
+        self.assertNotContains(
+            response,
+            "Your message has been received. We will get back to you soon.",
+        )
+
+    @override_settings(
+        CONTACT_EMAIL_PROVIDER="resend",
+        EMAIL_HOST="",
+        EMAIL_HOST_USER="",
+        EMAIL_HOST_PASSWORD="",
+        RESEND_API_KEY="test-resend-api-key",
+        RESEND_FROM_EMAIL="onboarding@resend.dev",
+    )
+    @patch("games.views.urlopen")
+    def test_resend_http_error_logs_status_and_safe_response_details(self, open_url):
+        response_body = json.dumps(
+            {
+                "statusCode": 422,
+                "name": "validation_error",
+                "message": (
+                    "Rejected payload for Test Customer (test@example.com, "
+                    "+919900000003): Please call me back. test-resend-api-key"
+                ),
+                "details": (
+                    "Test Customer test@example.com +919900000003 "
+                    "Please call me back. test-resend-api-key"
+                ),
+            }
+        ).encode("utf-8")
+        open_url.side_effect = HTTPError(
+            "https://api.resend.com/emails",
+            422,
+            "Unprocessable Entity",
+            hdrs=None,
+            fp=io.BytesIO(response_body),
+        )
+
+        with self.assertLogs("games.views", level="ERROR") as captured_logs:
+            response = self.client.post("/contact/", self.form_data, follow=True)
+
+        log_output = "\n".join(captured_logs.output)
+        self.assertIn("HTTP 422", log_output)
+        self.assertIn("validation_error", log_output)
+        self.assertIn("Rejected payload for [REDACTED]", log_output)
+        for sensitive_value in self.form_data.values():
+            self.assertNotIn(sensitive_value, log_output)
+        self.assertNotIn("test-resend-api-key", log_output)
+        self.assertEqual(ContactMessage.objects.count(), 1)
+        self.assertContains(
+            response,
+            "Your message has been received, but we could not send the email notification.",
         )
